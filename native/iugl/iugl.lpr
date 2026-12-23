@@ -1,4 +1,4 @@
-library nonogl;
+library iugl;
 {$mode delphi}{$H+}
 
 uses

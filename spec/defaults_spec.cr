@@ -1,5 +1,5 @@
 require "spec"
-require "nonogl"
+require "iugl"
 
 class DefaultsForm < GUI::Form
   def boot
@@ -22,19 +22,19 @@ class RootPanelForm < GUI::Form
 end
 
 def native_x(component : GUI::Component) : Int32
-  NONOGL.get_x(component.handle)
+  IUGL.get_x(component.handle)
 end
 
 def native_y(component : GUI::Component) : Int32
-  NONOGL.get_y(component.handle)
+  IUGL.get_y(component.handle)
 end
 
 def native_w(component : GUI::Component) : Int32
-  NONOGL.get_w(component.handle)
+  IUGL.get_w(component.handle)
 end
 
 def native_h(component : GUI::Component) : Int32
-  NONOGL.get_h(component.handle)
+  IUGL.get_h(component.handle)
 end
 
 describe "Crystal wrapper defaults" do
@@ -152,7 +152,7 @@ describe "Crystal wrapper defaults" do
     GUI.apply_updates
     regular_w = native_w(label)
 
-    label.font_style = NONOGUI::FontStyle::Bold
+    label.font_style = IUGL::FontStyle::Bold
     GUI.apply_updates
     native_w(label).should be > regular_w
   end
@@ -198,12 +198,12 @@ describe "Crystal wrapper defaults" do
     form = DefaultsForm.new(width: 400, height: 300)
     form.boot
 
-    top = GUI::Panel.new(form, align: NONOGUI::Align::Top, height: 30)
-    bottom = GUI::Panel.new(form, align: NONOGUI::Align::Bottom, height: 20)
-    left = GUI::Panel.new(form, align: NONOGUI::Align::Left, width: 50)
-    right = GUI::Panel.new(form, align: NONOGUI::Align::Right, width: 60)
-    client = GUI::Panel.new(form, align: NONOGUI::Align::Client)
-    center = GUI::Panel.new(form, align: NONOGUI::Align::Center, width: 100, height: 40)
+    top = GUI::Panel.new(form, align: IUGL::Align::Top, height: 30)
+    bottom = GUI::Panel.new(form, align: IUGL::Align::Bottom, height: 20)
+    left = GUI::Panel.new(form, align: IUGL::Align::Left, width: 50)
+    right = GUI::Panel.new(form, align: IUGL::Align::Right, width: 60)
+    client = GUI::Panel.new(form, align: IUGL::Align::Client)
+    center = GUI::Panel.new(form, align: IUGL::Align::Center, width: 100, height: 40)
     GUI.apply_updates
 
     {native_x(top), native_y(top), native_w(top), native_h(top)}.should eq({0, 0, 400, 30})

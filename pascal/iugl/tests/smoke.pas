@@ -1,9 +1,9 @@
-program nonogl_pascal_smoke;
+program iugl_pascal_smoke;
 {$mode objfpc}{$H+}
 {$codepage utf8}
 
 uses
-  SysUtils, Classes, nonogl_api, nonogl_ui;
+  SysUtils, Classes, iugl_api, iugl_ui;
 
 type
   TSmoke = class
@@ -79,7 +79,7 @@ begin
     OutPath := 'smoke.png';
   App := TNgApplication.Create;
   try
-    if not App.Initialize('Nonogl Pascal smoke', 640, 480, False) then
+    if not App.Initialize('Iugl Pascal smoke', 640, 480, False) then
     begin
       WriteLn(ErrOutput, 'NGP_SMOKE_INIT_FAILED: ' + NgLastError);
       Halt(1);
@@ -94,7 +94,7 @@ begin
       Panel.Border := True;
       Title := TNgLabel.Create(Panel);
       Title.SetBounds(20, 20, 560, 40);
-      Title.Caption := 'Pascal nonogl';
+      Title.Caption := 'Pascal iugl';
       Title.FontSize := 22;
       Title.FontColor := NgColor('#E6EAF0FF');
       Title.HAlign := haCenter;
@@ -209,7 +209,7 @@ var
   Title: UTF8String;
   Rc: Int32;
 begin
-  Title := 'Nonogl Pascal smoke probe';
+  Title := 'Iugl Pascal smoke probe';
   Rc := ngl_app_init_windowed(PAnsiChar(Title), 640, 480, 640, 480);
   if Rc <> 0 then
   begin

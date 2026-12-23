@@ -12,6 +12,6 @@ if (-not $SkipBuild) {
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test-crystal.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Crystal specs failed' }
 if (-not $SkipPascal) {
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test-nonogl-pascal.ps1')
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'test-iugl-pascal.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Pascal smoke failed' }
 }

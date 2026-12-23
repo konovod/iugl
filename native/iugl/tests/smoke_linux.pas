@@ -7,7 +7,7 @@ program smoke_linux;
   Управляется внешним скриптом через xdotool под Xvfb. }
 
 uses
-  SysUtils, nonogl_api;
+  SysUtils, iugl_api;
 
 const
   EVT_NONE = 0;

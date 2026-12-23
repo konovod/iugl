@@ -1,31 +1,31 @@
 # Linux-бэкенд
 
-На Linux `nonogl` собирается в `bin/libnonogl.so` с тем же C ABI (`include/nonogl.h`)
+На Linux `iugl` собирается в `bin/libiugl.so` с тем же C ABI (`include/iugl.h`)
 и тем же списком экспортов `ngl_*`, что и Windows-версия.
 
 ## Зависимости
 
 | Компонент | Назначение |
 | --- | --- |
-| Free Pascal 3.2.2 (x86_64-linux) | сборка `native/nonogl/nonogl.lpr`; нужны штатные `freetypeh`, `GL`, `GLExt`, `fpimage` |
+| Free Pascal 3.2.2 (x86_64-linux) | сборка `native/iugl/iugl.lpr`; нужны штатные `freetypeh`, `GL`, `GLExt`, `fpimage` |
 | SDL2 >= 2.0.10 (`libsdl2-dev` / `libSDL2-2.0.so.0`) | окно, OpenGL-контекст 3.3 core, ввод, курсоры |
 | GTK3 (`libgtk-3-dev`, `libglib-2.0`, `libgobject-2.0`) | системные диалоги выбора файлов и каталогов |
 | FreeType (`libfreetype-dev`) | растеризация глифов в атлас |
 | Fontconfig (`libfontconfig1-dev`) | подбор шрифта по семейству и начертанию |
 | OpenGL 3.3 core (Mesa/драйвер) | отрисовка; SDL загружает GL через GLX или EGL |
 | Crystal 1.22.3 | спеки и пример на Crystal (для сборки библиотеки не нужен) |
-| Boehm GC (`libgc-dev`) | линковка Crystal-программ (`-lgc`); нужен для спек и примеров, но не для `libnonogl.so`. `install-crystal` его не ставит |
+| Boehm GC (`libgc-dev`) | линковка Crystal-программ (`-lgc`); нужен для спек и примеров, но не для `libiugl.so`. `install-crystal` его не ставит |
 
-`tools/build.sh` линкует `libnonogl.so` с `SDL2`, `gtk-3`, `glib-2.0`,
+`tools/build.sh` линкует `libiugl.so` с `SDL2`, `gtk-3`, `glib-2.0`,
 `gobject-2.0`, `freetype`, `fontconfig`. Сторонних Crystal-shards нет.
 
 ## Сборка и проверки
 
 ```bash
-bash tools/build.sh          # bin/libnonogl.so
+bash tools/build.sh          # bin/libiugl.so
 bash tools/test.sh           # сборка + все проверки
 bash tools/test-crystal.sh   # headless Crystal-спеки (без X-сервера)
-bash tools/test-nonogl-pascal.sh
+bash tools/test-iugl-pascal.sh
 bash tools/test-linux-input.sh
 bash tools/test-linux-dialogs.sh
 bash tools/test-examples.sh
@@ -35,8 +35,8 @@ bash tools/test-examples.sh
 Mesa/llvmpipe). Без `xvfb-run`/`xdotool` соответствующие скрипты печатают `SKIP`.
 Диалоги проверяются через `xdotool` (фокус по размеру окна и Esc).
 
-Crystal-код по-прежнему пишет `@[Link("nonogl")]`; на Linux линкер ищет
-`libnonogl.so`. При сборке потребителя:
+Crystal-код по-прежнему пишет `@[Link("iugl")]`; на Linux линкер ищет
+`libiugl.so`. При сборке потребителя:
 
 ```bash
 export CRYSTAL_PATH="/path/to/iugl/src:$CRYSTAL_PATH"
@@ -44,10 +44,10 @@ export CRYSTAL_LIBRARY_PATH="/path/to/iugl/bin${CRYSTAL_LIBRARY_PATH:+:$CRYSTAL_
 export LD_LIBRARY_PATH="/path/to/iugl/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" # запуск
 ```
 
-Pascal-модули `nonogl_api.pas`/`nonogl_ui.pas` подключаются как обычно;
-на Linux `nonogl_api` использует внешнее имя `nonogl`, поэтому FPC нужен
+Pascal-модули `iugl_api.pas`/`iugl_ui.pas` подключаются как обычно;
+на Linux `iugl_api` использует внешнее имя `iugl`, поэтому FPC нужен
 `-Fl/path/to/iugl/bin` при линковке, а при запуске — `LD_LIBRARY_PATH` с
-`libnonogl.so`. `nonogl_ui.pas` не зависит от модуля `Windows`.
+`libiugl.so`. `iugl_ui.pas` не зависит от модуля `Windows`.
 
 ## Устройство бэкенда
 

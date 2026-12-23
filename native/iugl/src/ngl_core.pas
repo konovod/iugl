@@ -1,7 +1,7 @@
 unit ngl_core;
 {$mode delphi}{$H+}
 
-{ Ядро библиотеки nonogl: retained-дерево узлов, ввод, текстовый Edit,
+{ Ядро библиотеки iugl: retained-дерево узлов, ввод, текстовый Edit,
   отрисовка дерева через OpenGL-батчер и C ABI для Crystal. }
 
 interface
@@ -336,7 +336,7 @@ var
   EHead, ETail, ECount: Integer;
   Images: array of TImageRec;
   PaintCount: Int32 = 0;
-  VersionStr: AnsiString = 'nonogl 0.1 (OpenGL 3.3, Free Pascal)';
+  VersionStr: AnsiString = 'iugl 0.1 (OpenGL 3.3, Free Pascal)';
   LastError: AnsiString = '';
   StartW, StartH: Integer;
   StartWindowed: Boolean = False;
@@ -3705,7 +3705,7 @@ begin
   if h < 240 then h := 240;
   if (minw > w) then minw := w;
   if (minh > h) then minh := h;
-  if title <> nil then t := string(AnsiString(title)) else t := 'nonogl';
+  if title <> nil then t := string(AnsiString(title)) else t := 'iugl';
   StartW := w;
   StartH := h;
   StartWindowed := True;
@@ -3737,7 +3737,7 @@ function HeadlessRequested: Boolean;
 var
   v: string;
 begin
-  v := PlatformGetEnv('NONOGL_HEADLESS');
+  v := PlatformGetEnv('IUGL_HEADLESS');
   Result := (v <> '') and (v <> '0');
 end;
 

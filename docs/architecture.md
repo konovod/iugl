@@ -1,6 +1,6 @@
-# Архитектура nonogl
+# Архитектура iugl
 
-`nonogl` — замена LCL-ядра библиотеки `nonogui` (и Qt-ядра `nonoqt`).
+`iugl` — замена прежних LCL- и Qt-ядер библиотеки.
 Приложение на Crystal описывает дерево лёгких компонентов (`panel`, `label`,
 `picture`, `shape`, `edit`) свойствами и обработчиками, а нативная библиотека
 отвечает за окно, отрисовку, ввод и очередь событий. В отличие от LCL здесь
@@ -8,7 +8,7 @@
 один батчер.
 
 Нативный код написан на **Free Pascal 3.2.2** (`{$mode delphi}`) и собран с
-C ABI: `nonogl.dll` на Windows и `libnonogl.so` на Linux. Windows-бэкенд
+C ABI: `iugl.dll` на Windows и `libiugl.so` на Linux. Windows-бэкенд
 использует штатные модули `Windows`, `GL`, `GLExt`, `fpimage`, `fpreadpng`,
 `fpwritepng` (Win32/WGL + GDI). Linux-бэкенд использует SDL2 (окно, GL 3.3
 core, ввод), GTK3 (диалоги) и FreeType + Fontconfig (текст). Без LCL,
@@ -17,9 +17,9 @@ Lazarus-пакетов, Qt и MSVC; Crystal-shards не нужны.
 ## Раскладка кода
 
 ```text
-native/nonogl/            Free Pascal: nonogl.dll, C ABI
-  nonogl.lpr              экспорт ngl_* (список exports)
-  include/nonogl.h        заголовок ABI
+native/iugl/            Free Pascal: iugl.dll, C ABI
+  iugl.lpr              экспорт ngl_* (список exports)
+  include/iugl.h        заголовок ABI
   src/ngl_core.pas        дерево узлов, hit-test, события, Edit, отрисовка, ABI
   src/uPlatform.pas       [Windows] Win32-окно, WGL 3.3, очередь сырого ввода
   src/uPlatformSDL.pas    [Linux] SDL2-окно, GL 3.3, ввод, курсоры
@@ -32,10 +32,10 @@ native/nonogl/            Free Pascal: nonogl.dll, C ABI
   src/uDialogsWin.pas     [Windows] IFileOpenDialog (OLE)
   src/uDialogsGTK.pas     [Linux] GtkFileChooserDialog
   src/uTheme.pas          константы оформления
-src/nonogl.cr             Crystal-точка входа: require всех частей
-src/nonogl/               Crystal-биндинги и DSL
-  nonogl.cr               точка входа модуля
-  libnonogui.cr           сырые биндинги NONOGL (C ABI) и типы событий
+src/iugl.cr             Crystal-точка входа: require всех частей
+src/iugl/               Crystal-биндинги и DSL
+  iugl.cr               точка входа модуля
+  ffi.cr                  C ABI, публичный фасад IUGL и типы событий
   base.cr                 GUI::Component, GUI::Form, GUI.run, диспетчер событий
   declarative.cr          декларативные области: повтор DSL, ключи, сверка, invalidate
   elements.cr             GUI::Panel/Scroll/Flow/Button/CheckBox/ListBox/Slider/ProgressBar, load_images
@@ -44,7 +44,7 @@ src/nonogl/               Crystal-биндинги и DSL
   fragment.cr             GUI::Fragment
   generate.cr             генерация RES::* по PNG в resources/
   helpers.cr              мелкие хелперы DSL
-pascal/nonogl/            Pascal-обёртка над nonogl.dll
+pascal/iugl/            Pascal-обёртка над iugl.dll
 examples/                 минимальные примеры на Crystal и Pascal
 spec/                     headless-спеки Crystal-рантайма
 ```
@@ -118,7 +118,7 @@ spec/                     headless-спеки Crystal-рантайма
 
 ## Crystal-слой и DSL
 
-`src/nonogl` — высокоуровневый слой nonogl: экран описывается
+`src/iugl` — высокоуровневый слой iugl: экран описывается
 вложенными вызовами `panel`, `label`, `picture`, `rect`, `edit` и т.п.
 внутри `GUI::Form#gui` или `GUI::Fragment`. `GUI::Component` хранит ссылку
 на handle, свойства с флагами изменений (`gui_property`) и обработчики
@@ -159,7 +159,7 @@ spec/                     headless-спеки Crystal-рантайма
 
 - Одно окно на процесс; многомонийность и многоконность не реализованы.
 - Нет layout-менеджеров, кроме `Flow`; у остальных контролов координаты
-  абсолютные, как в nonogui.
+  абсолютные, как в iugl.
 - Полная перерисовка кадра (без dirty regions): на 200 плитках дёшево за
   счёт батчера, на паузе CPU всё равно нагружается отрисовкой.
 - Текст без кернинга и переноса; `Edit` без IME, выделения мышью и

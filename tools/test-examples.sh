@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the minimal Crystal and Pascal examples against libnonogl.so.
+# Builds the minimal Crystal and Pascal examples against libiugl.so.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/bin"
@@ -14,7 +14,7 @@ export CRYSTAL_PATH="$ROOT/src:$("$CRYSTAL_BIN" env CRYSTAL_PATH)"
 "$CRYSTAL_BIN" build "$ROOT/examples/crystal/controls.cr" -o "$BUILD/controls-crystal"
 "$CRYSTAL_BIN" build "$ROOT/examples/crystal/gallery.cr" -o "$BUILD/gallery-crystal"
 if command -v "$FPC_BIN" >/dev/null 2>&1; then
-    "$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/nonogl" "-Fl$BIN" \
+    "$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/iugl" "-Fl$BIN" \
         "-FE$BUILD" "-FU$BUILD" "$ROOT/examples/pascal/hello.pas"
 else
     echo "SKIP Pascal example: fpc not found"

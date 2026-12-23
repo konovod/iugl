@@ -6,7 +6,7 @@ program smoke_dialog_linux;
   функция возвращает пустую строку. Управляется xdotool под Xvfb. }
 
 uses
-  SysUtils, nonogl_api;
+  SysUtils, iugl_api;
 
 function ngl_pick_folder(title, initial: PAnsiChar): PAnsiChar; cdecl; external NGL_LIB;
 function ngl_pick_png(title, initial: PAnsiChar): PAnsiChar; cdecl; external NGL_LIB;

@@ -8,7 +8,7 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
     bash "$ROOT/tools/build.sh"
 fi
 bash "$ROOT/tools/test-crystal.sh"
-bash "$ROOT/tools/test-nonogl-pascal.sh"
+bash "$ROOT/tools/test-iugl-pascal.sh"
 bash "$ROOT/tools/test-linux-input.sh"
 bash "$ROOT/tools/test-linux-dialogs.sh"
 bash "$ROOT/tools/test-examples.sh"

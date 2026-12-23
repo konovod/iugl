@@ -409,7 +409,7 @@ begin
   wc.hInstance := GetModuleHandle(nil);
   wc.hCursor := LoadCursor(0, IDC_ARROW);
   wc.hbrBackground := 0;
-  wc.lpszClassName := 'NonoglWindow';
+  wc.lpszClassName := 'IuglWindow';
   if RegisterClassW(wc) = 0 then
   begin
     Err := 'RegisterClassW failed: ' + IntToStr(GetLastError);
@@ -432,12 +432,12 @@ begin
       MinTrackW := (AMinW + (r.Right - r.Left) - W);
     if AMinH > 0 then
       MinTrackH := (AMinH + (r.Bottom - r.Top) - H);
-    Wnd := CreateWindowExW(exstyle, 'NonoglWindow',
+    Wnd := CreateWindowExW(exstyle, 'IuglWindow',
       PWideChar(UTF8Decode(Title)), style, x, y, r.Right - r.Left, r.Bottom - r.Top,
       0, 0, GetModuleHandle(nil), nil);
   end
   else
-    Wnd := CreateWindowExW(WS_EX_TOPMOST, 'NonoglWindow',
+    Wnd := CreateWindowExW(WS_EX_TOPMOST, 'IuglWindow',
       PWideChar(UTF8Decode(Title)), WS_POPUP, 0, 0, W, H, 0, 0,
       GetModuleHandle(nil), nil);
   if Wnd = 0 then

@@ -1,4 +1,4 @@
-# Builds the native iugl library (nonogl.dll + nonogl.lib) into bin.
+# Builds the native iugl library (iugl.dll + iugl.lib) into bin.
 # ASCII only: Windows PowerShell 5.1 reads scripts as ANSI.
 param(
     [string]$LazarusDir = $env:LAZARUS_DIR,

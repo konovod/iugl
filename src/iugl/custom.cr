@@ -1,4 +1,4 @@
-require "./libnonogui"
+require "./ffi"
 require "./base"
 require "./elements"
 

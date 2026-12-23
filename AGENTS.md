@@ -1,7 +1,7 @@
 # AGENTS.md
 
 `iugl` — декларативная GUI-библиотека на OpenGL 3.3 core: нативное ядро
-`nonogl.dll` на Free Pascal, Crystal-обёртка с DSL `GUI::*` и Pascal-обёртка
+`iugl.dll` на Free Pascal, Crystal-обёртка с DSL `GUI::*` и Pascal-обёртка
 без LCL.
 
 Основной источник истины по устройству, API и сборке — папка [`docs/`](docs/).
@@ -16,7 +16,7 @@
 | [`docs/reactive-model.md`](docs/reactive-model.md) | Декларативные области `on_render`, ключи, `invalidate`, динамические свойства. |
 | [`docs/controls.md`](docs/controls.md) | Контролы `Button`/`CheckBox`/`ListBox`/`Flow`/`Slider`/`ProgressBar`, прокрутка `Scroll` и PNG-скины. |
 | [`docs/scroll.md`](docs/scroll.md) | Прокрутка `Scroll`, размещение `Flow` внутри неё, C ABI, Crystal DSL, ассеты. |
-| [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) | Pascal-обёртка `nonogl.dll`: классы, события, проверка. |
+| [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) | Pascal-обёртка `iugl.dll`: классы, события, проверка. |
 | [`docs/build.md`](docs/build.md) | Окружение, сборка, проверки, артефакты и соседние потребители. |
 | [`docs/linux.md`](docs/linux.md) | Linux-бэкенд: SDL2/GTK3/FreeType, сборка, ввод и ограничения. |
 
@@ -27,9 +27,9 @@
 
 ## Карта репозитория
 
-- `native/nonogl/` — ядро на Free Pascal и заголовок `include/nonogl.h`;
-- `src/nonogl/` — Crystal-биндинги и DSL;
-- `pascal/nonogl/` — Pascal-обёртка;
+- `native/iugl/` — ядро на Free Pascal и заголовок `include/iugl.h`;
+- `src/iugl/` — Crystal-биндинги и DSL;
+- `pascal/iugl/` — Pascal-обёртка;
 - `spec/`, `examples/` — headless-спеки и минимальные примеры;
 - `tools/` — скрипты сборки и проверок;
 - `docs/` — документация.
@@ -53,8 +53,8 @@ bash tools/build.sh
 bash tools/test.sh
 ```
 
-- `tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`;
-  `tools/build.sh` — `bin/libnonogl.so`.
+- `tools\build.ps1` собирает `bin\iugl.dll` и `bin\iugl.lib`;
+  `tools/build.sh` — `bin/libiugl.so`.
 - `tools\test.ps1` / `tools/test.sh` запускают Crystal-спеки и GUI smoke-тесты.
 
 `bin/` и `build/` — генерируемые артефакты, в git не коммитятся.
@@ -62,9 +62,9 @@ bash tools/test.sh
 ## Что важно не сломать
 
 - При изменении публичного C ABI синхронизируйте реализацию, список экспортов
-  (`native/nonogl/nonogl.lpr`), заголовок
-  (`native/nonogl/include/nonogl.h`), Crystal-биндинг
-  (`src/nonogl/libnonogui.cr`), при необходимости Pascal-обёртку и
+  (`native/iugl/iugl.lpr`), заголовок
+  (`native/iugl/include/iugl.h`), Crystal-биндинг
+  (`src/iugl/ffi.cr`), при необходимости Pascal-обёртку и
   документацию.
 - Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
   GTK3 + FreeType/Fontconfig), сторонних Crystal-shards нет; общие ограничения

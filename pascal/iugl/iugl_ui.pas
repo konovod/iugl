@@ -1,11 +1,11 @@
-unit nonogl_ui;
+unit iugl_ui;
 {$mode objfpc}{$H+}
 {$codepage utf8}
 
 interface
 
 uses
-  Classes, SysUtils, Math, nonogl_api;
+  Classes, SysUtils, Math, iugl_api;
 
 type
   TNgColor = LongWord;
@@ -953,7 +953,7 @@ end;
 
 procedure TNgControl.Invalidate;
 begin
-  // nonogl redraws the whole tree every frame.
+  // iugl redraws the whole tree every frame.
 end;
 
 procedure TNgControl.DoClick;

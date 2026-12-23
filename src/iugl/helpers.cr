@@ -1,4 +1,4 @@
-require "./libnonogui"
+require "./ffi"
 
 module GUI
   # :nodoc:
@@ -7,7 +7,7 @@ module GUI
   end
 
   class Component
-    def al(x : NONOGUI::Align)
+    def al(x : IUGL::Align)
       x
     end
   end

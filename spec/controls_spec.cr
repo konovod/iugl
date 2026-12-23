@@ -1,5 +1,5 @@
 require "spec"
-require "nonogl"
+require "iugl"
 
 class ControlsSpecForm < GUI::Form
   getter host : GUI::Panel?
@@ -31,16 +31,16 @@ describe "new controls" do
     bar = GUI::ProgressBar.new(host, width: 160, value: 150, vertical: true)
     GUI.apply_updates
 
-    String.new(NONOGL.get_text(button.handle)).should eq("OK")
-    String.new(NONOGL.get_text(checkbox.handle)).should eq("Flag")
+    String.new(IUGL.get_text(button.handle)).should eq("OK")
+    String.new(IUGL.get_text(checkbox.handle)).should eq("Flag")
     checkbox.checked.should be_false
     checkbox.checked = true
     GUI.apply_updates
     checkbox.checked.should be_true
-    NONOGL.get_checked(checkbox.handle).should be_true
+    IUGL.get_checked(checkbox.handle).should be_true
 
     list.index.should eq(1)
-    NONOGL.get_index(list.handle).should eq(1)
+    IUGL.get_index(list.handle).should eq(1)
 
     list.items = ["one", "two", "three"]
     GUI.apply_updates
@@ -61,9 +61,9 @@ describe "new controls" do
     slider.value.should eq(0)
     slider.vertical = true
     GUI.apply_updates
-    NONOGL.get_value(slider.handle).should eq(0)
+    IUGL.get_value(slider.handle).should eq(0)
 
-    NONOGL.get_value(bar.handle).should eq(100)
+    IUGL.get_value(bar.handle).should eq(100)
     bar.value.should eq(100)
     bar.vertical.should be_true
     bar.width.should eq(160)
@@ -80,42 +80,42 @@ describe "new controls" do
     c = GUI::Panel.new(flow, width: 80, height: 20)
     GUI.apply_updates
 
-    {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
-     NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
-     NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 160, 0})
-    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({240, 40})
+    {IUGL.get_x(a.handle), IUGL.get_y(a.handle),
+     IUGL.get_x(b.handle), IUGL.get_y(b.handle),
+     IUGL.get_x(c.handle), IUGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 160, 0})
+    {IUGL.get_w(flow.handle), IUGL.get_h(flow.handle)}.should eq({240, 40})
 
     flow.autowrap = true
     GUI.apply_updates
-    {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
-     NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
-     NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 0, 40})
-    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({160, 60})
+    {IUGL.get_x(a.handle), IUGL.get_y(a.handle),
+     IUGL.get_x(b.handle), IUGL.get_y(b.handle),
+     IUGL.get_x(c.handle), IUGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 0, 40})
+    {IUGL.get_w(flow.handle), IUGL.get_h(flow.handle)}.should eq({160, 60})
 
     flow.vertical = true
     flow.autowrap = false
     GUI.apply_updates
-    {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
-     NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
-     NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 0, 20, 0, 60})
-    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({80, 80})
+    {IUGL.get_x(a.handle), IUGL.get_y(a.handle),
+     IUGL.get_x(b.handle), IUGL.get_y(b.handle),
+     IUGL.get_x(c.handle), IUGL.get_y(c.handle)}.should eq({0, 0, 0, 20, 0, 60})
+    {IUGL.get_w(flow.handle), IUGL.get_h(flow.handle)}.should eq({80, 80})
 
     flow.autowrap = true
     GUI.apply_updates
     # Height limit is 100: a (20) + b (40) + c (20) = 80, no wrap yet.
-    NONOGL.get_y(c.handle).should eq(60)
+    IUGL.get_y(c.handle).should eq(60)
 
     d = GUI::Panel.new(flow, width: 30, height: 30)
     GUI.apply_updates
     # d does not fit into the first column (80 + 30 > 100), so it starts column 2.
-    NONOGL.get_x(d.handle).should eq(80)
-    NONOGL.get_y(d.handle).should eq(0)
-    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({110, 80})
+    IUGL.get_x(d.handle).should eq(80)
+    IUGL.get_y(d.handle).should eq(0)
+    {IUGL.get_w(flow.handle), IUGL.get_h(flow.handle)}.should eq({110, 80})
     a.visible = false
     GUI.apply_updates
-    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({80, 90})
-    NONOGL.get_scroll_max_x(flow.handle).should eq(0)
-    NONOGL.get_scroll_max_y(flow.handle).should eq(0)
+    {IUGL.get_w(flow.handle), IUGL.get_h(flow.handle)}.should eq({80, 90})
+    IUGL.get_scroll_max_x(flow.handle).should eq(0)
+    IUGL.get_scroll_max_y(flow.handle).should eq(0)
   end
 
   it "exposes skin image slots with symbols, clearing and validation" do
@@ -125,7 +125,7 @@ describe "new controls" do
 
     button = GUI::Button.new(host)
     button.set_skin_image(:pressed, img, 2, 3, 4, 5, 2.0_f32)
-    NONOGL.get_part_image(button.handle, NONOGUI::BUTTON_PART_PRESSED).should eq(7)
+    IUGL.get_part_image(button.handle, IUGL::BUTTON_PART_PRESSED).should eq(7)
     button.skin_image_id(:pressed).should eq(7)
     button.clear_skin_image(:pressed)
     button.skin_image_id(:pressed).should eq(-1)
@@ -157,11 +157,11 @@ describe "new controls" do
 
     button.pressed = true
     GUI.apply_updates
-    NONOGL.get_button_pressed(button.handle).should be_true
+    IUGL.get_button_pressed(button.handle).should be_true
     button.pressed.should be_true
     button.pressed = false
     GUI.apply_updates
-    NONOGL.get_button_pressed(button.handle).should be_false
+    IUGL.get_button_pressed(button.handle).should be_false
   end
 
   it "keeps keyed declarative controls and reflows Flow without invalidating" do
@@ -182,13 +182,13 @@ describe "new controls" do
     end
     GUI.apply_updates
     handle = kept_button.not_nil!.handle
-    NONOGL.get_x(second.not_nil!.handle).should eq(120)
-    NONOGL.get_y(second.not_nil!.handle).should eq(0)
+    IUGL.get_x(second.not_nil!.handle).should eq(120)
+    IUGL.get_y(second.not_nil!.handle).should eq(0)
 
     flow_ref.not_nil!.width = 100
     GUI.apply_updates
-    NONOGL.get_x(second.not_nil!.handle).should eq(0)
-    NONOGL.get_y(second.not_nil!.handle).should eq(30)
+    IUGL.get_x(second.not_nil!.handle).should eq(0)
+    IUGL.get_y(second.not_nil!.handle).should eq(30)
 
     host.invalidate
     GUI.apply_updates
@@ -204,14 +204,14 @@ describe "Memo, ComboBox and Pages" do
     memo = GUI::Memo.new(host, text: lines, width: 180, height: 90,
       vert_scroll: true, horiz_scroll: true)
     GUI.apply_updates
-    String.new(NONOGL.get_text(memo.handle)).should eq(lines)
-    NONOGL.get_scroll_max_y(memo.handle).should be > 0
+    String.new(IUGL.get_text(memo.handle)).should eq(lines)
+    IUGL.get_scroll_max_y(memo.handle).should be > 0
     memo.scroll_to(0, 10_000)
     memo.scroll_y.should eq(memo.scroll_max_y)
     memo.text = "short"
     GUI.apply_updates
     memo.scroll_y.should eq(0)
-    NONOGL.get_focus.should eq(0)
+    IUGL.get_focus.should eq(0)
   end
 
   it "creates ComboBox with items, selection and clamping" do
@@ -223,7 +223,7 @@ describe "Memo, ComboBox and Pages" do
     combo.current_text.should eq("two")
     combo.items = "a\nb"
     GUI.apply_updates
-    NONOGL.get_index(combo.handle).should eq(1)
+    IUGL.get_index(combo.handle).should eq(1)
     combo.index = 99
     GUI.apply_updates
     combo.index.should eq(1)
@@ -231,7 +231,7 @@ describe "Memo, ComboBox and Pages" do
     GUI.apply_updates
     combo.index.should eq(0)
     combo.current_text.should eq("a")
-    String.new(NONOGL.get_text(combo.handle)).should eq("a")
+    String.new(IUGL.get_text(combo.handle)).should eq("a")
   end
 
   it "creates Pages, lays out pages below tabs and normalizes hidden selection" do
@@ -244,17 +244,17 @@ describe "Memo, ComboBox and Pages" do
     GUI::Label.new(second, text: "two")
     GUI.apply_updates
     pages.index.should eq(0)
-    NONOGL.get_index(pages.handle).should eq(0)
-    NONOGL.get_y(first.handle).should eq(NONOGL.get_y(second.handle))
-    NONOGL.get_y(first.handle).should be > 0
+    IUGL.get_index(pages.handle).should eq(0)
+    IUGL.get_y(first.handle).should eq(IUGL.get_y(second.handle))
+    IUGL.get_y(first.handle).should be > 0
     pages.index = 1
     GUI.apply_updates
-    NONOGL.get_index(pages.handle).should eq(1)
+    IUGL.get_index(pages.handle).should eq(1)
     second.visible = false
     pages.index = 0
     GUI.apply_updates
     first.visible = false
     GUI.apply_updates
-    NONOGL.get_index(pages.handle).should eq(-1)
+    IUGL.get_index(pages.handle).should eq(-1)
   end
 end

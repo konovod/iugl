@@ -3,7 +3,7 @@ program hello;
 {$codepage utf8}
 
 uses
-  SysUtils, nonogl_ui;
+  SysUtils, iugl_ui;
 
 type
   THello = class

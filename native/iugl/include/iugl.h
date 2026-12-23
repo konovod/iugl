@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-/* nonogl - retained-mode UI backend over OpenGL 3.3 (Free Pascal DLL).
+/* iugl - retained-mode UI backend over OpenGL 3.3 (Free Pascal DLL).
  * C ABI, __cdecl, UTF-8 strings, colors 0xRRGGBBAA. */
 
 #ifdef _WIN32

@@ -32,7 +32,7 @@ if (-not $fpc) {
     if ($cmd) { $fpc = $cmd.Source }
 }
 if ($fpc) {
-    & $fpc -Mobjfpc -Sh "-Fu$(Join-Path $root 'pascal\nonogl')" "-FE$build" "-FU$build" (Join-Path $root 'examples\pascal\hello.pas')
+    & $fpc -Mobjfpc -Sh "-Fu$(Join-Path $root 'pascal\iugl')" "-FE$build" "-FU$build" (Join-Path $root 'examples\pascal\hello.pas')
     if ($LASTEXITCODE -ne 0) { throw 'Pascal example build failed' }
 } else {
     Write-Host 'SKIP Pascal example: fpc.exe not found'

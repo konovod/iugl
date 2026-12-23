@@ -1,5 +1,5 @@
 require "spec"
-require "nonogl"
+require "iugl"
 
 # Headless native checks for declarative reconciliation. A hidden window is
 # created by the native library; no frame loop is run.
@@ -16,7 +16,7 @@ class SpecForm < GUI::Form
 end
 
 def native_text(component : GUI::Component) : String
-  String.new(NONOGL.get_text(component.handle))
+  String.new(IUGL.get_text(component.handle))
 end
 
 describe "declarative reconciliation" do
@@ -59,9 +59,9 @@ describe "declarative reconciliation" do
     panel2.object_id.should eq(panel1.object_id)
     label2.object_id.should eq(label1.object_id)
     label2.handle.should eq(label1.handle)
-    NONOGL.get_x(panel1.handle).should eq(7) # changed constructor arg is ignored
+    IUGL.get_x(panel1.handle).should eq(7)     # changed constructor arg is ignored
     native_text(label1).should eq("dynamic 2") # setter in the re-executed block won
-    label2.on_click.not_nil!.call(NONOGUI::ClickEvent.new(1))
+    label2.on_click.not_nil!.call(IUGL::ClickEvent.new(1))
     clicked_version.should eq(2) # closure was replaced on the same node
   end
 
@@ -81,7 +81,7 @@ describe "declarative reconciliation" do
     native_text(edit).should eq("initial")
     handle = edit.handle
 
-    NONOGL.set_text(handle, "typed by user")
+    IUGL.set_text(handle, "typed by user")
     new_text = nil
     host.invalidate
     GUI.apply_updates
@@ -242,9 +242,9 @@ describe "declarative reconciliation" do
     rendered.should eq(1)
     label = label_ref.not_nil!
     label.x = 42
-    NONOGL.get_x(label.handle).should eq(0)
+    IUGL.get_x(label.handle).should eq(0)
     GUI.apply_updates
-    NONOGL.get_x(label.handle).should eq(42)
+    IUGL.get_x(label.handle).should eq(42)
 
     before = rendered
     host.invalidate

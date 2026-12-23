@@ -154,7 +154,7 @@ module GUI
         current.delete_at(j)
         current.insert(i, wanted)
         if owner.handle != 0 && wanted.handle != 0
-          NONOGL.move_node(wanted.handle, owner.handle, i)
+          IUGL.move_node(wanted.handle, owner.handle, i)
         end
         i += 1
       end

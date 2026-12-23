@@ -1,6 +1,6 @@
-# nonogl — нативный C ABI и ограничения
+# iugl — нативный C ABI и ограничения
 
-`nonogl` — замена LCL-ядра библиотеки `nonogui` (и Qt-ядра `nonoqt`). Идея
+`iugl` — замена прежних LCL- и Qt-ядер библиотеки. Идея
 та же: приложение на Crystal описывает дерево лёгких компонентов (`panel`,
 `label`, `picture`, `shape`, `edit`) свойствами и обработчиками, а нативная
 библиотека отвечает за окно, отрисовку, ввод и очередь событий. В отличие от
@@ -8,8 +8,8 @@ LCL здесь нет отдельного окна на каждый компо
 OpenGL-контекст и один батчер. На Windows это Win32 + WGL, на Linux —
 SDL2 + OpenGL 3.3 core (X11/XWayland или Wayland).
 
-Исходники нативного ядра — в `native/nonogl/`; заголовок ABI —
-[`native/nonogl/include/nonogl.h`](../native/nonogl/include/nonogl.h).
+Исходники нативного ядра — в `native/iugl/`; заголовок ABI —
+[`native/iugl/include/iugl.h`](../native/iugl/include/iugl.h).
 
 ## Публичный ABI
 
@@ -33,7 +33,7 @@ ngl_poll_event / ngl_capture_png / ngl_paint_count / ngl_pending_events
 ```
 
 Полный список сигнатур и типов (`ngl_event`, `ngl_shape`, `ngl_align`,
-`ngl_valign`, `ngl_event_type`) — в `native/nonogl/include/nonogl.h`.
+`ngl_valign`, `ngl_event_type`) — в `native/iugl/include/iugl.h`.
 
 ### События
 
@@ -44,12 +44,12 @@ ngl_poll_event / ngl_capture_png / ngl_paint_count / ngl_pending_events
 (окно просит закрыться; используется в оконном режиме). В событии есть `node`,
 координаты, кнопка/клавиша, `delta`, `shift` (биты: 1 Shift, 2 Ctrl, 4 Alt),
 `down`, `text` (до 128 байт).
-Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые события в
+Crystal-обёртка (`src/iugl/base.cr`) преобразует сырые события в
 типизированные (`ClickEvent`, `MouseButtonEvent`, `MouseMoveEvent`,
 `ChangeEvent`, `MouseBorderEvent`, `KeyboardEvent`, `WheelEvent`) и
 диспетчеризует по `GUI::BY_HANDLE`.
 
-### Расширения относительно LCL-nonogui
+### Расширения относительно прежнего LCL-ядра
 
 - цвета `0xRRGGBBAA` с альфой;
 - `ngl_set_layout_align` раскладывает детей `Window`/`Panel`/`Page` по краям,
@@ -130,7 +130,7 @@ OpenGL-колбэк не реализованы.
 
 Скины новых контролов задаются `ngl_set_part_image(node, part, image_id,
 l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера частей и цепочки
-отката — в [`controls.md`](controls.md) и `nonogl.h`. Для `ImageId` годятся
+отката — в [`controls.md`](controls.md) и `iugl.h`. Для `ImageId` годятся
 индексы `ngl_load_images`/`ngl_load_texture`, `image_id < 0` очищает часть.
 
 `Memo` использует общие `ngl_set_vert_scroll`/`ngl_set_horiz_scroll`/
@@ -149,23 +149,23 @@ l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера ча�
 Windows:
 
 ```text
-fpc -Twin64 -Mdelphi -O2 -Xs -vew -WG -Fu native/nonogl/src nonogl.lpr
-gendef nonogl.dll
-dlltool -k -d nonogl.def -l bin/nonogl.lib   (или lib.exe /def /machine:x64)
+fpc -Twin64 -Mdelphi -O2 -Xs -vew -WG -Fu native/iugl/src iugl.lpr
+gendef iugl.dll
+dlltool -k -d iugl.def -l bin/iugl.lib   (или lib.exe /def /machine:x64)
 ```
 
-Результат: `bin/nonogl.dll` (~0.47 МБ) и `bin/nonogl.lib`. Путь к FPC
+Результат: `bin/iugl.dll` (~0.47 МБ) и `bin/iugl.lib`. Путь к FPC
 переопределяется `LAZARUS_DIR`, к mingw — `MINGW_DIR`. Для поставки
-достаточно `nonogl.dll` рядом с `.exe`.
+достаточно `iugl.dll` рядом с `.exe`.
 
 Linux (`tools/build.sh`):
 
 ```text
-fpc -Tlinux -Mdelphi -O2 -Xs -vew -Cg -Fu native/nonogl/src nonogl.lpr \
+fpc -Tlinux -Mdelphi -O2 -Xs -vew -Cg -Fu native/iugl/src iugl.lpr \
     -k-lSDL2 -k-lgtk-3 -k-lglib-2.0 -k-lgobject-2.0 -k-lfreetype -k-lfontconfig
 ```
 
-Результат: `bin/libnonogl.so`. Нужны SDL2 (>= 2.0.10), GTK3, FreeType,
+Результат: `bin/libiugl.so`. Нужны SDL2 (>= 2.0.10), GTK3, FreeType,
 Fontconfig и OpenGL 3.3; подробнее — [`linux.md`](linux.md). Подробнее о
 полной сборке — в [`build.md`](build.md).
 

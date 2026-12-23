@@ -9,8 +9,8 @@ if ! command -v "$FPC_BIN" >/dev/null 2>&1; then
     echo "fpc not found (set FPC or install Free Pascal 3.2.2)" >&2
     exit 1
 fi
-if [ ! -f "$ROOT/bin/libnonogl.so" ]; then
-    echo "bin/libnonogl.so not found; run tools/build.sh first" >&2
+if [ ! -f "$ROOT/bin/libiugl.so" ]; then
+    echo "bin/libiugl.so not found; run tools/build.sh first" >&2
     exit 1
 fi
 if ! command -v xvfb-run >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1; then
@@ -19,8 +19,8 @@ if ! command -v xvfb-run >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1
 fi
 
 mkdir -p "$OUT"
-"$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/nonogl" "-Fl$ROOT/bin" \
-    "-FE$OUT" "-FU$OUT" "$ROOT/native/nonogl/tests/smoke_dialog_linux.pas"
+"$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/iugl" "-Fl$ROOT/bin" \
+    "-FE$OUT" "-FU$OUT" "$ROOT/native/iugl/tests/smoke_dialog_linux.pas"
 
 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX +render -noreset" \
     env SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 \

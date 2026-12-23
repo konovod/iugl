@@ -1,25 +1,25 @@
-# Pascal-обёртка nonogl
+# Pascal-обёртка iugl
 
-`pascal/nonogl/` — библиотека исходников Free Pascal для приложений на
-`nonogl` без LCL (Windows — `nonogl.dll`, Linux — `libnonogl.so`). Она
-повторяет идею Crystal-слоя `src/nonogl/`, но живёт в том же процессе, что и
+`pascal/iugl/` — библиотека исходников Free Pascal для приложений на
+`iugl` без LCL (Windows — `iugl.dll`, Linux — `libiugl.so`). Она
+повторяет идею Crystal-слоя `src/iugl/`, но живёт в том же процессе, что и
 приложение, и вызывает C ABI напрямую.
 
 ```text
-pascal/nonogl/
-  nonogl_api.pas        внешние объявления ngl_* и запись события
-  nonogl_ui.pas         ООП-обёртка: приложение, контролы, события, таймеры
+pascal/iugl/
+  iugl_api.pas        внешние объявления ngl_* и запись события
+  iugl_ui.pas         ООП-обёртка: приложение, контролы, события, таймеры
   tests/smoke.pas       дымовой пример с окном, вводом, кнопкой и снимком
 ```
 
-Генератор `studio.exe --generate` по умолчанию копирует `nonogl_api.pas` и
-`nonogl_ui.pas` в папку проекта, поэтому сгенерированное приложение
-самодостаточно. Рядом с `.exe` нужны только `nonogl.dll` и каталог `assets`.
+Генератор `studio.exe --generate` по умолчанию копирует `iugl_api.pas` и
+`iugl_ui.pas` в папку проекта, поэтому сгенерированное приложение
+самодостаточно. Рядом с `.exe` нужны только `iugl.dll` и каталог `assets`.
 
 ## Запуск
 
 ```pascal
-uses SysUtils, nonogl_ui, uMainForm, uMainLogic;
+uses SysUtils, iugl_ui, uMainForm, uMainLogic;
 
 var
   App: TNgApplication;
@@ -50,7 +50,7 @@ end.
 `TNgApplication.Initialize` вызывается **до** создания контролов: он создаёт
 скрытое окно и корневой узел. `Run` показывает окно, крутит таймеры,
 `ngl_process`, разбирает события и завершается по `ngl_quitting` или
-`CLOSE_REQUEST`. Один экземпляр приложения на процесс; многоконность nonogl не
+`CLOSE_REQUEST`. Один экземпляр приложения на процесс; многоконность iugl не
 поддерживает.
 
 ## Классы
@@ -58,7 +58,7 @@ end.
 - `TNgControl` — общий предок. Геометрия (`Left/Top/Width/Height`,
   `SetBounds`), `Visible`, `Enabled`, `ClickThrough`, `BringToFront`,
   события `OnClick`, `OnMouseEnter`, `OnMouseLeave`, `OnMouseDown`,
-  `OnMouseUp`, `Tag`, `Invalidate` (no-op: nonogl перерисовывает кадр целиком).
+  `OnMouseUp`, `Tag`, `Invalidate` (no-op: iugl перерисовывает кадр целиком).
   Владеет дочерними объектами и освобождает их вместе с собой.
 - `TNgPanel` — панель-контейнер: `Color` (`#RRGGBBAA`), `Border`,
   `ClipChildren`. Прокрутка у `TNgPanel` не работает; для неё есть `TNgScroll`.
@@ -138,7 +138,7 @@ Button.ClearSkinImage(NGL_BUTTON_PART_PRESSED);
 `LoadSkinImage` загружает текстуру через кэш приложения и задаёт 9-slice;
 `SetPartImage` принимает готовый id текстуры, `SkinImageId` читает id части,
 `ClearSkinImage` очищает её. Номера частей — константы `NGL_*_PART_*` из
-`nonogl_api.pas`; неизвестная часть игнорируется native-ядром. После
+`iugl_api.pas`; неизвестная часть игнорируется native-ядром. После
 `ngl_free_texture` старые id недействительны.
 
 ## События и hit-test
@@ -159,9 +159,9 @@ AMaxY: Integer) of object`; программный `ScrollTo` его не выз
 
 ## Ограничения
 
-- Поддерживаются Windows и Linux x86_64 (в Linux-сборке `nonogl_api.pas`
-  линкуется с `libnonogl.so`); одно окно на процесс.
-- `TNgButton` рисуется средствами nonogl, а не темой LCL.
+- Поддерживаются Windows и Linux x86_64 (в Linux-сборке `iugl_api.pas`
+  линкуется с `libiugl.so`); одно окно на процесс.
+- `TNgButton` рисуется средствами iugl, а не темой LCL.
 - Шрифт задаётся в единицах редактора (`font-size`), обёртка передаёт в
   native высоту `size + 2`, как редактор форм.
 - `Memo` показывает многострочный текст с переносом; редактирования с
@@ -174,18 +174,18 @@ AMaxY: Integer) of object`; программный `ScrollTo` его не выз
 
 ```powershell
 $env:LAZARUS_DIR = 'C:\Lazarus'
-powershell -ExecutionPolicy Bypass -File tools\test-nonogl-pascal.ps1
+powershell -ExecutionPolicy Bypass -File tools\test-iugl-pascal.ps1
 ```
 
-`test-nonogl-pascal.ps1` собирает `tests/smoke.pas`, затем запускает
+`test-iugl-pascal.ps1` собирает `tests/smoke.pas`, затем запускает
 `smoke.exe --probe`: отдельный процесс проверяет, доступны ли окно и
 OpenGL 3.3, не затрагивая обёртку. При успехе скрипт кликает по кнопке в
-реальном окне и проверяет снимок `build\nonogl-pascal-smoke\smoke.png`.
+реальном окне и проверяет снимок `build\iugl-pascal-smoke\smoke.png`.
 Smoke также проверяет новые контролы, `Pressed`, скины и `Flow` внутри `Scroll`.
 Недоступность графики печатается вместе с `NgLastError`; код проверки `69`
 с флагом `-SkipIfGraphicsUnavailable` даёт явный `SKIP`, а без флага и при
 любой ошибке самого smoke-теста проверка падает. CI передаёт этот флаг,
 локальный запуск — нет.
 
-На Linux эту же проверку выполняет `tools/test-nonogl-pascal.sh` под Xvfb с
+На Linux эту же проверку выполняет `tools/test-iugl-pascal.sh` под Xvfb с
 `xdotool`. Проверки кодогенерации живут в репозитории `iugl-studio`.

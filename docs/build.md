@@ -37,8 +37,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 
 `tools\build.ps1` вызывает `tools\build-native.ps1`:
 
-1. FPC собирает `native\nonogl\nonogl.lpr` в `bin\nonogl.dll`.
-2. `gendef` + `dlltool` (или `lib.exe`) создают `bin\nonogl.lib`.
+1. FPC собирает `native\iugl\iugl.lpr` в `bin\iugl.dll`.
+2. `gendef` + `dlltool` (или `lib.exe`) создают `bin\iugl.lib`.
 
 Linux:
 
@@ -46,8 +46,8 @@ Linux:
 bash tools/build.sh
 ```
 
-`tools/build.sh` собирает `native/nonogl/nonogl.lpr` с `-Tlinux` в
-`bin/libnonogl.so` (линковка с SDL2, GTK3, GLib/GObject, FreeType,
+`tools/build.sh` собирает `native/iugl/iugl.lpr` с `-Tlinux` в
+`bin/libiugl.so` (линковка с SDL2, GTK3, GLib/GObject, FreeType,
 Fontconfig). Импорт-библиотека на Linux не нужна. Подробности —
 [`linux.md`](linux.md).
 
@@ -63,10 +63,10 @@ powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 | Команда | Что проверяет |
 | --- | --- |
 | `tools\test-crystal.ps1` | Headless Crystal-спеки: реактивная сверка дерева, ключи, `Edit`, `invalidate`, `Scroll`/`Flow`, новые контролы и скины. |
-| `tools\test-nonogl-pascal.ps1` | Собирает `pascal/nonogl/tests/smoke.pas`, проверяет доступность OpenGL отдельным probe, кликает по кнопке и проверяет снимок. |
+| `tools\test-iugl-pascal.ps1` | Собирает `pascal/iugl/tests/smoke.pas`, проверяет доступность OpenGL отдельным probe, кликает по кнопке и проверяет снимок. |
 | `tools\test-examples.ps1` | Собирает примеры `examples/crystal/hello.cr`, `examples/crystal/controls.cr`, `examples/crystal/gallery.cr` и `examples/pascal/hello.pas`. |
 
-В CI Windows `test-nonogl-pascal.ps1` запускается с
+В CI Windows `test-iugl-pascal.ps1` запускается с
 `-SkipIfGraphicsUnavailable`: если hosted-раннер не даёт окно/OpenGL 3.3,
 probe печатает причину и скрипт выводит `SKIP`; ошибки обёртки и smoke после
 успешного probe всегда остаются падением. Локально запускайте без флага.
@@ -79,34 +79,34 @@ bash tools/test.sh
 
 | Команда | Что проверяет |
 | --- | --- |
-| `tools/test-crystal.sh` | Те же headless-спеки с `NONOGL_HEADLESS=1` (X-сервер не нужен). |
-| `tools/test-nonogl-pascal.sh` | Собирает Pascal smoke и кликает по кнопке под Xvfb через `xdotool`; проверяет снимок. |
+| `tools/test-crystal.sh` | Те же headless-спеки с `IUGL_HEADLESS=1` (X-сервер не нужен). |
+| `tools/test-iugl-pascal.sh` | Собирает Pascal smoke и кликает по кнопке под Xvfb через `xdotool`; проверяет снимок. |
 | `tools/test-linux-input.sh` | Ввод текста в `Edit`, Backspace/стрелки/End/Delete, колесо, resize и close request (Alt+F4) в windowed-режиме. |
 | `tools/test-linux-dialogs.sh` | Открывает каждый GTK3-диалог под Xvfb и отменяет его по Esc. |
-| `tools/test-examples.sh` | Собирает Crystal- и Pascal-примеры против `bin/libnonogl.so`. |
+| `tools/test-examples.sh` | Собирает Crystal- и Pascal-примеры против `bin/libiugl.so`. |
 
 Без `xvfb-run`/`xdotool` GUI-скрипты печатают `SKIP` и не считаются ошибкой;
 CI ставит их обязательно.
 
 ## Артефакты
 
-Windows: `bin\nonogl.dll`, `bin\nonogl.lib`; Linux: `bin\libnonogl.so`.
+Windows: `bin\iugl.dll`, `bin\iugl.lib`; Linux: `bin\libiugl.so`.
 Каталоги `bin\` и `build\` — результаты сборки, в git не коммитятся.
 
 ## Использование в соседних репозиториях
 
 В общей рабочей папке рядом лежат `iugl-studio` и `iu-pult`. Их скрипты
-ищут библиотеку в `..\iugl` (переопределяется переменной `NONOGL_DIR`):
+ищут библиотеку в `..\iugl` (переопределяется переменной `IUGL_DIR`):
 Crystal-код подключает `iugl\src` через `CRYSTAL_PATH`, линкуется с
-`iugl\bin`, а Pascal-проекты используют `iugl\pascal\nonogl`.
+`iugl\bin`, а Pascal-проекты используют `iugl\pascal\iugl`.
 
 ## Устранение неполадок
 
-- **Crystal не находит `nonogl.lib`** — соберите библиотеку через
+- **Crystal не находит `iugl.lib`** — соберите библиотеку через
   `tools\build.ps1` и проверьте `CRYSTAL_LIBRARY_PATH`.
 - **`fpc.exe` не найден** — задайте `LAZARUS_DIR` или добавьте FPC в `PATH`.
 - **`gendef.exe` не найден** — задайте `MINGW_DIR` или добавьте mingw в `PATH`.
-- **Linux: `libnonogl.so: cannot open shared object file`** — добавьте
+- **Linux: `libiugl.so: cannot open shared object file`** — добавьте
   `iugl/bin` в `LD_LIBRARY_PATH` (или пропишите rpath у потребителя).
 - **Linux: нет текста в окне** — установите шрифты и Fontconfig
   (`fonts-dejavu-core` достаточно для латиницы/кириллицы).

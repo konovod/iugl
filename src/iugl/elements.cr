@@ -1,4 +1,4 @@
-require "./libnonogui"
+require "./ffi"
 require "./base"
 
 module GUI
@@ -35,11 +35,11 @@ module GUI
       gui_property font_name : String = "default"
       gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
       gui_property font_color : UInt32 = 0
-      gui_property font_style : NONOGUI::FontStyle = NONOGUI::FontStyle::None
+      gui_property font_style : IUGL::FontStyle = IUGL::FontStyle::None
       gui_property text : String = "", active: {{typ == :Edit || typ == :Memo || typ == :ComboBox}}
       # :nodoc:
-      def create_handle(parent) : NONOGUI::MyComponent
-        NONOGL.create_{{typ.downcase.id}} parent.not_nil!.handle
+      def create_handle(parent) : IUGL::MyComponent
+        IUGL.create_{{typ.downcase.id}} parent.not_nil!.handle
       end
     end
   {% end %}
@@ -47,8 +47,8 @@ module GUI
   {% for typ in %i(GLPanel Pages Picture) %}
     class {{typ.id}} < Component
       # :nodoc:
-      def create_handle(parent) : NONOGUI::MyComponent
-        NONOGL.create_{{typ.downcase.id}} parent.not_nil!.handle
+      def create_handle(parent) : IUGL::MyComponent
+        IUGL.create_{{typ.downcase.id}} parent.not_nil!.handle
       end
     end
   {% end %}
@@ -56,8 +56,8 @@ module GUI
   {% for typ in %i(ImageButton ImageCheckBox) %}
     class {{typ.id}} < Component
       # :nodoc:
-      def create_handle(parent) : NONOGUI::MyComponent
-        NONOGL.create_picture parent.not_nil!.handle
+      def create_handle(parent) : IUGL::MyComponent
+        IUGL.create_picture parent.not_nil!.handle
       end
     end
   {% end %}
@@ -79,16 +79,16 @@ module GUI
       gui_property pen_none : Bool = false
       gui_property brush_none : Bool = false
       # :nodoc:
-      def create_handle(parent) : NONOGUI::MyComponent
-        NONOGL.create_shape parent.not_nil!.handle, NONOGUI::ShapeType::{{typ.id}}
+      def create_handle(parent) : IUGL::MyComponent
+        IUGL.create_shape parent.not_nil!.handle, IUGL::ShapeType::{{typ.id}}
       end
     end
   {% end %}
 
   class FlowWrap < Component
     # :nodoc:
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_flow parent.not_nil!.handle
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_flow parent.not_nil!.handle
     end
   end
 
@@ -127,8 +127,8 @@ module GUI
     gui_property border : Bool = false
 
     # :nodoc:
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_flow parent.not_nil!.handle
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_flow parent.not_nil!.handle
     end
 
     def wrap
@@ -141,8 +141,8 @@ module GUI
 
     default_gui_property text
     # pult: exact pixel font and text placement
-    gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
-    gui_property text_layout : NONOGUI::TextLayout = NONOGUI::TextLayout::Top
+    gui_property text_align : IUGL::TextAlign = IUGL::TextAlign::Left
+    gui_property text_layout : IUGL::TextLayout = IUGL::TextLayout::Top
 
     protected def default_width : Int32
       measured_text_width + LABEL_PAD_X
@@ -169,7 +169,7 @@ module GUI
       name = @font_name
       name = "Segoe UI" if name.empty? || name == "default"
       height = effective_font_height
-      if (headless = ENV["NONOGL_HEADLESS"]?) && headless != "0"
+      if (headless = ENV["IUGL_HEADLESS"]?) && headless != "0"
         # Headless specs do not initialize the OpenGL glyph atlas, so native
         # ngl_measure_text cannot rasterize glyphs there. Keep a deterministic
         # approximation for tree tests only; real apps use native metrics.
@@ -177,7 +177,7 @@ module GUI
         factor = @font_style.bold? ? 0.60 : 0.55
         return (chars * height * factor).ceil.to_i.clamp(1, Int32::MAX)
       end
-      width = NONOGL.measure_text(name.to_unsafe, height, @font_style.bold?, @text.to_unsafe)
+      width = IUGL.measure_text(name.to_unsafe, height, @font_style.bold?, @text.to_unsafe)
       width > 0 ? width : 0
     end
 
@@ -219,8 +219,8 @@ module GUI
     gui_property scrollbar_width : Int32 = 12, active: true
 
     # :nodoc:
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_scroll parent.not_nil!.handle
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_scroll parent.not_nil!.handle
     end
 
     # Legacy aliases kept for the old Scroll DSL.
@@ -253,47 +253,47 @@ module GUI
     end
 
     def scroll_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_x(h)
     end
 
     def scroll_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_y(h)
     end
 
     def scroll_max_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_max_x(h)
     end
 
     def scroll_max_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_max_y(h)
     end
 
     def scroll_to(x : Int32, y : Int32)
       return if handle == 0
-      NONOGL.set_scroll_pos(handle, x, y)
+      IUGL.set_scroll_pos(handle, x, y)
       GUI.mark_property_dirty(self)
     end
 
     # 0 in either dimension means "measure children automatically".
     def scroll_content_size=(size : Tuple(Int32, Int32))
       return if handle == 0
-      NONOGL.set_scroll_content_size(handle, size[0], size[1])
+      IUGL.set_scroll_content_size(handle, size[0], size[1])
     end
 
     def ensure_visible(child : Component)
       return if handle == 0 || child.handle == 0
-      NONOGL.scroll_into_view(handle, child.handle)
+      IUGL.scroll_into_view(handle, child.handle)
     end
 
     def scroll_interactive=(value : Bool)
-      NONOGL.set_scroll_interactive(handle, value) if handle != 0
+      IUGL.set_scroll_interactive(handle, value) if handle != 0
     end
 
     # axis: 0 vertical, 1 horizontal; part: 0 track, 1 thumb, 2 hover, 3 active, 4 corner.
     def set_scrollbar_image(axis : Int32, part : Int32, image_id : Int32,
                             l : Int32 = 0, t : Int32 = 0, r : Int32 = 0, b : Int32 = 0,
                             scale : Float32 = 1.0_f32)
-      NONOGL.set_scrollbar_image(handle, axis, part, image_id, l, t, r, b, scale) if handle != 0
+      IUGL.set_scrollbar_image(handle, axis, part, image_id, l, t, r, b, scale) if handle != 0
     end
   end
 
@@ -314,8 +314,8 @@ module GUI
     end
 
     # :nodoc:
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_progressbar parent.not_nil!.handle
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_progressbar parent.not_nil!.handle
     end
   end
 
@@ -326,7 +326,7 @@ module GUI
     # pult: pixel font, background and password masking
     gui_property color : UInt32 = 0x333333
     gui_property password_char : Int32 = 0
-    gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
+    gui_property text_align : IUGL::TextAlign = IUGL::TextAlign::Left
     gui_property border : Bool = true, internal: edit_border
 
     protected def default_width : Int32
@@ -347,7 +347,7 @@ module GUI
     # the callback); read the native control instead. ui_component_get_text
     # returns a stable buffer and Crystal copies it immediately.
     def current_text : String
-      String.new(NONOGL.get_text(@handle))
+      String.new(IUGL.get_text(@handle))
     end
   end
 
@@ -367,24 +367,24 @@ module GUI
     end
 
     def scroll_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_x(h)
     end
 
     def scroll_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_y(h)
     end
 
     def scroll_max_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_max_x(h)
     end
 
     def scroll_max_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
+      (h = handle) == 0 ? 0 : IUGL.get_scroll_max_y(h)
     end
 
     def scroll_to(x : Int32, y : Int32)
       return if handle == 0
-      NONOGL.set_scroll_pos(handle, x, y)
+      IUGL.set_scroll_pos(handle, x, y)
       GUI.mark_property_dirty(self)
     end
   end
@@ -402,8 +402,8 @@ module GUI
     end
 
     # :nodoc:
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_slider parent.not_nil!.handle
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_slider parent.not_nil!.handle
     end
   end
 
@@ -450,7 +450,7 @@ module GUI
     end
 
     def current_text : String
-      String.new(NONOGL.get_text(@handle))
+      String.new(IUGL.get_text(@handle))
     end
   end
 
@@ -468,8 +468,8 @@ module GUI
     gui_property text : String = ""
     default_gui_property text
 
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.pages_add_page parent.not_nil!.handle, @text.to_unsafe
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.pages_add_page parent.not_nil!.handle, @text.to_unsafe
     end
   end
 
@@ -480,7 +480,7 @@ module GUI
     gui_property font_name : String = "default"
     gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
     gui_property font_color : UInt32 = 0
-    gui_property font_style : NONOGUI::FontStyle = NONOGUI::FontStyle::None
+    gui_property font_style : IUGL::FontStyle = IUGL::FontStyle::None
     gui_property color : UInt32 = 0x2C332F
     gui_property border : Bool = true
 
@@ -528,7 +528,7 @@ module GUI
 
   macro load_images(dir)
     {{ run "./generate", dir }}
-    if NONOGL.load_images(RES::IMAGES_DIR, RES::IMAGES_CHECKSUM) <= 0
+    if IUGL.load_images(RES::IMAGES_DIR, RES::IMAGES_CHECKSUM) <= 0
       raise "Directory #{RES::IMAGES_DIR} does not exist or has no PNG images"
     end
   end
@@ -537,16 +537,22 @@ module GUI
     @@current : GLPanel?
 
     def gl_handle
-      NONOGL.glpanel_get_handle @handle
+      IUGL.glpanel_get_handle @handle
     end
 
     def render(&block)
       unless @@current == self
-        NONOGL.glpanel_select @handle
+        IUGL.glpanel_select @handle
         @@current = self
       end
       yield
-      NONOGL.glpanel_swap_buffers @handle
+      IUGL.glpanel_swap_buffers @handle
     end
+  end
+end
+
+module IUGL
+  def self.set_image(c : MyComponent, image : GUI::Image)
+    LibIUGL.set_image(c, image.to_u32!)
   end
 end

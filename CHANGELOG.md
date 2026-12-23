@@ -1,5 +1,14 @@
 ## 2026-12-23
 
+### Переименование в IUGL
+
+- Библиотека, каталоги исходников, заголовок, модули Crystal/Pascal, скрипты и
+  артефакты переименованы в `iugl`/`IUGL`: `iugl.dll`, `iugl.lib`,
+  `libiugl.so`, `require "iugl"`, модуль `IUGL`, `iugl_api`/`iugl_ui`.
+- C ABI не изменился: экспортируются те же функции `ngl_*`; сохранены
+  Pascal-классы `TNg*` и Crystal DSL `GUI::*`.
+- Переменные окружения: `IUGL_HEADLESS`, `IUGL_DIR`.
+
 ### Memo, ComboBox и Pages
 
 - Native и Crystal DSL: `Memo` (многострочный текст, перенос, необязательная
@@ -65,7 +74,7 @@
 
 ### Linux: SDL2 + OpenGL, GTK3-диалоги, FreeType/Fontconfig
 
-- Нативное ядро собирается на Linux в `bin/libnonogl.so` с прежним C ABI:
+- Нативное ядро собирается на Linux в `bin/libiugl.so` с прежним C ABI:
   SDL2-окно и OpenGL 3.3 core, загрузка GL через `SDL_GL_GetProcAddress`,
   ввод/курсоры/резка окна и close request в windowed-режиме.
 - Текст на Linux растеризуется FreeType с подбором шрифта и fallback через
@@ -96,7 +105,7 @@ FFFFF.FF
 Failures:
 
   1) declarative reconciliation reuses nodes, ignores immutable call arguments and applies setters
-     Failure/Error: NONOGL.get_x(panel1.handle).should eq(7) # changed constructor arg is ignored
+     Failure/Error: IUGL.get_x(panel1.handle).should eq(7) # changed constructor arg is ignored
 
        Expected: 7
             got: 0
@@ -136,7 +145,7 @@ Error:      # spec\reactive_spec.cr:166
 Error:      # spec\reactive_spec.cr:202
 
   6) declarative reconciliation flushes property setters once per frame and coalesces invalidates
-     Failure/Error: NONOGL.get_x(label.handle).should eq(42)
+     Failure/Error: IUGL.get_x(label.handle).should eq(42)
 
        Expected: 42
             got: 0
@@ -178,7 +187,7 @@ https://github.com/konovod/iugl/actions/runs/51303465751/job/158484127422
 
 надо добавить разумные умолчания в crystal обертку, чтобы уменьшить количество бойлерплейт кода. Размер текста пусть берется системный, x и y - 0, ширина и высота неким известным величинам (для label - от размера текста, для других контролов можно сделать дефолтные значения или привязать к родительскому контролу). В идеале hello.cr должен выглядеть так
 ```
-require "nonogl"
+require "iugl"
 
 class HelloForm < GUI::Form
   def gui
@@ -186,7 +195,7 @@ class HelloForm < GUI::Form
       panel(color: 0x20252BFF_u32) do
         label(text: "Hello from iugl", x: 20, y: 20)
         close = label(text: "Click to close", x: 20, y: 80, font_color: 0x4C8DFFFF_u32)
-        close.on_click { |_| NONOGL.quit }
+        close.on_click { |_| IUGL.quit }
       end
     end
   end
@@ -216,12 +225,12 @@ CI падает на Pascal Smoke:
 Free Pascal Compiler version 3.2.2 [2025/05/03] for x86_64
 Copyright (c) 1993-2021 by Florian Klaempfl and others
 Target OS: Win64 for x64
-Compiling D:\a\iugl\iugl\pascal\nonogl\tests\smoke.pas
-Compiling .\pascal\nonogl\nonogl_ui.pas
-Compiling .\pascal\nonogl\nonogl_api.pas
-Linking D:\a\iugl\iugl\build\nonogl-pascal-smoke\smoke.exe
+Compiling D:\a\iugl\iugl\pascal\iugl\tests\smoke.pas
+Compiling .\pascal\iugl\iugl_ui.pas
+Compiling .\pascal\iugl\iugl_api.pas
+Linking D:\a\iugl\iugl\build\iugl-pascal-smoke\smoke.exe
 1957 lines compiled, 0.2 sec, 195280 bytes code, 9572 bytes data
-Exception: D:\a\iugl\iugl\tools\test-nonogl-pascal.ps1:63
+Exception: D:\a\iugl\iugl\tools\test-iugl-pascal.ps1:63
 Line |
   63 |  … $p.HasExited) { throw "wrapper smoke exited early ($($p.ExitCode))" }
      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -254,23 +263,23 @@ Error: Process completed with exit code 126
 Linux CI падает с новой ошибкой:
 ```
 Run bash tools/test.sh
-building libnonogl.so with fpc ...
+building libiugl.so with fpc ...
 Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
 Copyright (c) 1993-2021 by Florian Klaempfl and others
 Target OS: Linux for x86-64
-Compiling /home/runner/work/iugl/iugl/native/nonogl/nonogl.lpr
-Compiling ./native/nonogl/src/ngl_core.pas
-Compiling ./native/nonogl/src/uTheme.pas
-Compiling ./native/nonogl/src/uGL.pas
-Compiling ./native/nonogl/src/uSDL2.pas
-Compiling ./native/nonogl/src/uRender.pas
-Compiling ./native/nonogl/src/uTexture.pas
-Compiling ./native/nonogl/src/uPlatformSDL.pas
+Compiling /home/runner/work/iugl/iugl/native/iugl/iugl.lpr
+Compiling ./native/iugl/src/ngl_core.pas
+Compiling ./native/iugl/src/uTheme.pas
+Compiling ./native/iugl/src/uGL.pas
+Compiling ./native/iugl/src/uSDL2.pas
+Compiling ./native/iugl/src/uRender.pas
+Compiling ./native/iugl/src/uTexture.pas
+Compiling ./native/iugl/src/uPlatformSDL.pas
 uPlatformSDL.pas(144,3) Note: Local variable "idx" not used
 uPlatformSDL.pas(62,3) Note: Local variable "HandCursor" is assigned but never used
-Compiling ./native/nonogl/src/uFontLinux.pas
-Compiling ./native/nonogl/src/uFontConfig.pas
-Compiling ./native/nonogl/src/uDialogsGTK.pas
+Compiling ./native/iugl/src/uFontLinux.pas
+Compiling ./native/iugl/src/uFontConfig.pas
+Compiling ./native/iugl/src/uDialogsGTK.pas
 ngl_core.pas(965,7) Note: Local variable "cr" not used
 ngl_core.pas(966,11) Note: Local variable "tp" not used
 ngl_core.pas(966,15) Note: Local variable "tl" not used
@@ -278,13 +287,13 @@ ngl_core.pas(966,19) Note: Local variable "trv" not used
 ngl_core.pas(1612,12) Note: Local variable "prefix" not used
 ngl_core.pas(1660,7) Note: Local variable "y1" is assigned but never used
 ngl_core.pas(1660,27) Note: Local variable "x4" is assigned but never used
-Linking /home/runner/work/iugl/iugl/build/native-linux/libnonogl.so
+Linking /home/runner/work/iugl/iugl/build/native-linux/libiugl.so
 6621 lines compiled, 0.3 sec
 9 note(s) issued
-library: /home/runner/work/iugl/iugl/bin/libnonogl.so
+library: /home/runner/work/iugl/iugl/bin/libiugl.so
 /usr/bin/x86_64-linux-gnu-ld.bfd: cannot find -lgc (this usually means you need to install the development package for libgc): No such file or directory
 collect2: error: ld returned 1 exit status
-Error: execution of command failed with exit status 1: cc "${@}" -o /home/runner/.cache/crystal/crystal-run-spec.tmp  -rdynamic -L/home/runner/work/iugl/iugl/bin -lnonogl -lpcre2-8 -lm -lgc -lpthread -lpthread -ldl
+Error: execution of command failed with exit status 1: cc "${@}" -o /home/runner/.cache/crystal/crystal-run-spec.tmp  -rdynamic -L/home/runner/work/iugl/iugl/bin -liugl -lpcre2-8 -lm -lgc -lpthread -lpthread -ldl
 Error: Process completed with exit code 1.
 ```
 
@@ -301,23 +310,23 @@ Error: Process completed with exit code 1.
 очередная ошибка Linux CI: 
 ```
 Run bash tools/test.sh
-building libnonogl.so with fpc ...
+building libiugl.so with fpc ...
 Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
 Copyright (c) 1993-2021 by Florian Klaempfl and others
 Target OS: Linux for x86-64
-Compiling /home/runner/work/iugl/iugl/native/nonogl/nonogl.lpr
-Compiling ./native/nonogl/src/ngl_core.pas
-Compiling ./native/nonogl/src/uTheme.pas
-Compiling ./native/nonogl/src/uGL.pas
-Compiling ./native/nonogl/src/uSDL2.pas
-Compiling ./native/nonogl/src/uRender.pas
-Compiling ./native/nonogl/src/uTexture.pas
-Compiling ./native/nonogl/src/uPlatformSDL.pas
+Compiling /home/runner/work/iugl/iugl/native/iugl/iugl.lpr
+Compiling ./native/iugl/src/ngl_core.pas
+Compiling ./native/iugl/src/uTheme.pas
+Compiling ./native/iugl/src/uGL.pas
+Compiling ./native/iugl/src/uSDL2.pas
+Compiling ./native/iugl/src/uRender.pas
+Compiling ./native/iugl/src/uTexture.pas
+Compiling ./native/iugl/src/uPlatformSDL.pas
 uPlatformSDL.pas(144,3) Note: Local variable "idx" not used
 uPlatformSDL.pas(62,3) Note: Local variable "HandCursor" is assigned but never used
-Compiling ./native/nonogl/src/uFontLinux.pas
-Compiling ./native/nonogl/src/uFontConfig.pas
-Compiling ./native/nonogl/src/uDialogsGTK.pas
+Compiling ./native/iugl/src/uFontLinux.pas
+Compiling ./native/iugl/src/uFontConfig.pas
+Compiling ./native/iugl/src/uDialogsGTK.pas
 ngl_core.pas(965,7) Note: Local variable "cr" not used
 ngl_core.pas(966,11) Note: Local variable "tp" not used
 ngl_core.pas(966,15) Note: Local variable "tl" not used
@@ -325,10 +334,10 @@ ngl_core.pas(966,19) Note: Local variable "trv" not used
 ngl_core.pas(1612,12) Note: Local variable "prefix" not used
 ngl_core.pas(1660,7) Note: Local variable "y1" is assigned but never used
 ngl_core.pas(1660,27) Note: Local variable "x4" is assigned but never used
-Linking /home/runner/work/iugl/iugl/build/native-linux/libnonogl.so
+Linking /home/runner/work/iugl/iugl/build/native-linux/libiugl.so
 6621 lines compiled, 0.4 sec
 9 note(s) issued
-library: /home/runner/work/iugl/iugl/bin/libnonogl.so
+library: /home/runner/work/iugl/iugl/bin/libiugl.so
 ......................
 
 Finished in 1.3 milliseconds
@@ -336,17 +345,17 @@ Finished in 1.3 milliseconds
 Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
 Copyright (c) 1993-2021 by Florian Klaempfl and others
 Target OS: Linux for x86-64
-Compiling /home/runner/work/iugl/iugl/pascal/nonogl/tests/smoke.pas
-Compiling ./pascal/nonogl/nonogl_api.pas
-Compiling ./pascal/nonogl/nonogl_ui.pas
-Linking /home/runner/work/iugl/iugl/build/nonogl-pascal-smoke/smoke
+Compiling /home/runner/work/iugl/iugl/pascal/iugl/tests/smoke.pas
+Compiling ./pascal/iugl/iugl_api.pas
+Compiling ./pascal/iugl/iugl_ui.pas
+Linking /home/runner/work/iugl/iugl/build/iugl-pascal-smoke/smoke
 2049 lines compiled, 0.2 sec
 Pascal smoke ok
 Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
 Copyright (c) 1993-2021 by Florian Klaempfl and others
 Target OS: Linux for x86-64
-Compiling /home/runner/work/iugl/iugl/native/nonogl/tests/smoke_linux.pas
-Compiling ./pascal/nonogl/nonogl_api.pas
+Compiling /home/runner/work/iugl/iugl/native/iugl/tests/smoke_linux.pas
+Compiling ./pascal/iugl/iugl_api.pas
 Linking /home/runner/work/iugl/iugl/build/linux-input-smoke/smoke_linux
 354 lines compiled, 0.1 sec
 scroll did not move: 0
@@ -364,3 +373,9 @@ linux input smoke failed (11)
 # давай воссоздадим пример `d:\projects\work\NextCloud3\AndreyKonovod\crystal\something\gallery.cr` -…
 
 давай воссоздадим пример `d:\projects\work\NextCloud3\AndreyKonovod\crystal\something\gallery.cr` - запустится ли он как есть с нашей библиотекой, если нет то надо ли что-то доработать в библиотеке\примере?
+
+## 2026-12-23
+
+# Библиотека теперь называется IUGL, соответственно убрать упоминания `nono` отовсюду. API можно оста…
+
+Библиотека теперь называется IUGL, соответственно убрать упоминания `nono` отовсюду. API можно оставить с префиксом ngl чтобы не переделывать.

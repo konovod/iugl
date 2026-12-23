@@ -1,4 +1,4 @@
-require "nonogl"
+require "iugl"
 
 # Interactive gallery of the controls supported by iugl. Run from the repository root:
 #   crystal run examples/crystal/gallery.cr

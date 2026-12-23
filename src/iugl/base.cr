@@ -1,4 +1,4 @@
-require "./libnonogui"
+require "./ffi"
 
 module GUI
   private enum ShowingMode
@@ -20,25 +20,25 @@ module GUI
   BY_HANDLE = {} of UInt64 => Component
 
   def self.native_error : String
-    msg = String.new(NONOGL.last_error)
+    msg = String.new(IUGL.last_error)
     msg.empty? ? "unknown native error" : msg
   end
 
   FRAME_TIME = 1.0 / 60.0
 
   # Matches the native/Pascal default text height (Segoe UI, 16 px).
-  DEFAULT_FONT_HEIGHT    = 16
+  DEFAULT_FONT_HEIGHT    =  16
   DEFAULT_CONTROL_WIDTH  = 100
-  DEFAULT_CONTROL_HEIGHT = 32
+  DEFAULT_CONTROL_HEIGHT =  32
   DEFAULT_PANEL_WIDTH    = 200
   DEFAULT_PANEL_HEIGHT   = 120
   DEFAULT_FIELD_WIDTH    = 200
   DEFAULT_BAR_WIDTH      = 160
-  DEFAULT_MEMO_HEIGHT    = 96
-  DEFAULT_SHAPE_SIZE     = 64
+  DEFAULT_MEMO_HEIGHT    =  96
+  DEFAULT_SHAPE_SIZE     =  64
   DEFAULT_PICTURE_SIZE   = 100
-  LABEL_PAD_X            = 4
-  LABEL_PAD_Y            = 8
+  LABEL_PAD_X            =   4
+  LABEL_PAD_Y            =   8
 
   annotation GuiProperty
   end
@@ -74,7 +74,7 @@ module GUI
       def {{item.var.id}} : {{item.type}}
         unless @{{item.var.id}}_actual
           @{{item.var.id}}_actual = true
-          @{{item.var.id}} = {{item.type}}.new(NONOGL.get_{{internal || item.var}}(@handle))
+          @{{item.var.id}} = {{item.type}}.new(IUGL.get_{{internal || item.var}}(@handle))
         end
         @{{item.var.id}}
       end
@@ -95,9 +95,9 @@ module GUI
     end
 
     macro gui_event(typ, item)
-      property {{item.id}} : Proc(NONOGUI::{{typ.id}}Event, Nil)? = nil
+      property {{item.id}} : Proc(IUGL::{{typ.id}}Event, Nil)? = nil
 
-      def {{item.id}}(&block : NONOGUI::{{typ.id}}Event -> Nil)
+      def {{item.id}}(&block : IUGL::{{typ.id}}Event -> Nil)
         self.{{item.id}} = block
       end
     end
@@ -110,7 +110,7 @@ module GUI
     gui_property visible : Bool = true, active: true
     gui_property margin : Int32 = 0
     gui_property childmargin : Int32 = 0
-    gui_property align : NONOGUI::Align = NONOGUI::Align::None, internal: layout_align
+    gui_property align : IUGL::Align = IUGL::Align::None, internal: layout_align
 
     gui_event MouseMove, on_mouse_move
     gui_event MouseBorder, on_mouse_border
@@ -122,7 +122,7 @@ module GUI
     gui_event Scroll, on_scroll
 
     property changed : Bool = true
-    property handle : NONOGUI::MyComponent = 0_u64
+    property handle : IUGL::MyComponent = 0_u64
     property gui_key : GUI::Key? = nil
     getter parent : Component? = nil
 
@@ -141,7 +141,7 @@ module GUI
       @alive
     end
 
-    abstract def create_handle(parent) : NONOGUI::MyComponent
+    abstract def create_handle(parent) : IUGL::MyComponent
 
     private def reset_active_properties
       {% for ivar in @type.instance_vars.select &.annotation(GuiActiveProperty) %}
@@ -167,9 +167,9 @@ module GUI
           if @{{ivar}}_changed
             {% if ivar.type == String %}
               ptr = fetch_{{ivar}}.to_unsafe
-              NONOGL.set_{{int_name.id}}(@handle, ptr)
+              IUGL.set_{{int_name.id}}(@handle, ptr)
             {% else %}
-              NONOGL.set_{{int_name.id}}(@handle, fetch_{{ivar}})
+              IUGL.set_{{int_name.id}}(@handle, fetch_{{ivar}})
             {% end %}
           end
         {% end %}
@@ -204,10 +204,10 @@ module GUI
         raise "failed to create native #{self.class}: #{GUI.native_error}"
       end
       if par = @parent
-        NONOGL.set_parent(handle, par.handle)
+        IUGL.set_parent(handle, par.handle)
       end
       GUI::BY_HANDLE[@handle] = self
-      NONOGL.set_visible(@handle, @visible)
+      IUGL.set_visible(@handle, @visible)
       @initializing = false
     end
 
@@ -378,7 +378,7 @@ module GUI
       old_handle = @handle
       @handle = 0_u64
       if old_handle != 0
-        NONOGL.destroy(old_handle)
+        IUGL.destroy(old_handle)
         GUI::BY_HANDLE.delete(old_handle)
       end
       if par = @parent
@@ -388,17 +388,17 @@ module GUI
     end
 
     def focus
-      NONOGL.set_focus(@handle) if @alive && @handle != 0
+      IUGL.set_focus(@handle) if @alive && @handle != 0
     end
 
-    # Z-order in nonogl is the node creation order: views, chrome, overlays,
+    # Z-order in iugl is the node creation order: views, chrome, overlays,
     # auth dialog. Raising would move an overlay above the auth dialog, so the
     # old LCL workaround is intentionally a no-op here.
     def bring_to_front
     end
 
     def reparent_to(component : Component)
-      NONOGL.set_parent(@handle, component.handle)
+      IUGL.set_parent(@handle, component.handle)
       @parent = component
     end
 
@@ -410,8 +410,8 @@ module GUI
 
   # Components with native property changes not yet sent to the backend.
   DIRTY_PROPERTIES = Set(Component).new
-  REGIONS = Set(Component).new
-  INVALID_REGIONS = Set(Component).new
+  REGIONS          = Set(Component).new
+  INVALID_REGIONS  = Set(Component).new
 
   def self.mark_property_dirty(component : Component)
     DIRTY_PROPERTIES.add(component) if component.alive?
@@ -490,7 +490,7 @@ module GUI
       @should_hide = false
       if @handle != 0
         self.update_properties
-        NONOGL.show_window(@handle)
+        IUGL.show_window(@handle)
         STATE.active_forms << self unless STATE.active_forms.includes?(self)
       end
     end
@@ -521,8 +521,8 @@ module GUI
       STATE.cur_window = nil
     end
 
-    def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_window
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_window
     end
 
     # Window-specific properties are not regular node properties.
@@ -537,11 +537,11 @@ module GUI
       end
       if @text_changed
         @text_changed = false
-        NONOGL.set_text(@handle, @text.to_unsafe)
+        IUGL.set_text(@handle, @text.to_unsafe)
       end
       if @fullscreen_changed
         @fullscreen_changed = false
-        NONOGL.set_fullscreen(@handle, @fullscreen)
+        IUGL.set_fullscreen(@handle, @fullscreen)
       end
       super
     end
@@ -565,42 +565,42 @@ module GUI
     STATE.redraw_all = true
   end
 
-  # Convert a raw native event into the semantic events of the nonogui API and
+  # Convert a raw native event into the semantic events of the iugl API and
   # call the declarative handlers registered on the target components.
   def self.dispatch_events
     raw = RawEvent.new
-    while NONOGL.poll_event(pointerof(raw).as(Void*)) != 0
+    while IUGL.poll_event(pointerof(raw).as(Void*)) != 0
       comp = BY_HANDLE[raw.node]?
       next unless comp
-      case NONOGUI::RawEventType.new(raw.type)
-      when NONOGUI::RawEventType::Click
+      case IUGL::RawEventType.new(raw.type)
+      when IUGL::RawEventType::Click
         if h = comp.on_click
-          h.call(NONOGUI::ClickEvent.new(raw.type))
+          h.call(IUGL::ClickEvent.new(raw.type))
         end
-      when NONOGUI::RawEventType::Change
+      when IUGL::RawEventType::Change
         if h = comp.on_change
           len = raw.text_len.clamp(0, 127)
           text = String.new(raw.text.to_unsafe, len)
-          h.call(NONOGUI::ChangeEvent.new(raw.type, raw.button, text))
+          h.call(IUGL::ChangeEvent.new(raw.type, raw.button, text))
         end
-      when NONOGUI::RawEventType::MouseButton
+      when IUGL::RawEventType::MouseButton
         if h = comp.on_mouse_button
-          h.call(NONOGUI::MouseButtonEvent.new(raw.type, raw.x, raw.y, raw.button, raw.down != 0))
+          h.call(IUGL::MouseButtonEvent.new(raw.type, raw.x, raw.y, raw.button, raw.down != 0))
         end
-      when NONOGUI::RawEventType::MouseMove
+      when IUGL::RawEventType::MouseMove
         if h = comp.on_mouse_move
-          h.call(NONOGUI::MouseMoveEvent.new(raw.type, raw.x, raw.y, raw.shift))
+          h.call(IUGL::MouseMoveEvent.new(raw.type, raw.x, raw.y, raw.shift))
         end
-      when NONOGUI::RawEventType::MouseBorder
+      when IUGL::RawEventType::MouseBorder
         if h = comp.on_mouse_border
-          h.call(NONOGUI::MouseBorderEvent.new(raw.type, raw.down != 0))
+          h.call(IUGL::MouseBorderEvent.new(raw.type, raw.down != 0))
         end
-      when NONOGUI::RawEventType::Keyboard
+      when IUGL::RawEventType::Keyboard
         if h = comp.on_keyboard
-          h.call(NONOGUI::KeyboardEvent.new(raw.type, raw.key, raw.down != 0))
+          h.call(IUGL::KeyboardEvent.new(raw.type, raw.key, raw.down != 0))
         end
-      when NONOGUI::RawEventType::Wheel
-        ev = NONOGUI::WheelEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.shift)
+      when IUGL::RawEventType::Wheel
+        ev = IUGL::WheelEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.shift)
         cur = comp
         loop do
           if h = cur.on_wheel
@@ -610,16 +610,16 @@ module GUI
           cur = cur.parent
           break unless cur
         end
-      when NONOGUI::RawEventType::Scroll
+      when IUGL::RawEventType::Scroll
         if h = comp.on_scroll
-          h.call(NONOGUI::ScrollEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.key))
+          h.call(IUGL::ScrollEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.key))
         end
       end
     end
   end
 
   def self.run(mainform, &tick : Float64 -> Nil)
-    NONOGL.app_init
+    IUGL.app_init
     mainform.actual_init
     STATE.forms_to_init.each { |f| f.actual_init unless f == mainform }
     STATE.forms_to_init.clear
@@ -635,9 +635,9 @@ module GUI
       tick.call(dt)
 
       GUI.apply_updates
-      NONOGL.process
+      IUGL.process
       dispatch_events
-      break if NONOGL.quitting != 0
+      break if IUGL.quitting != 0
       STATE.active_forms.reject! &.should_hide
       STATE.forms_to_init.each { |f| f.actual_init }
       STATE.forms_to_init.clear

@@ -58,7 +58,7 @@ end
 
 ## C ABI
 
-См. `native/nonogl/include/nonogl.h`:
+См. `native/iugl/include/iugl.h`:
 
 - `ngl_create_scroll`;
 - `ngl_set_scroll_mode/get_scroll_mode` — `NGL_SCROLL_OFF/AUTO` по оси;

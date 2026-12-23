@@ -2,15 +2,15 @@
 # Builds and runs the Pascal wrapper smoke test under Xvfb with xdotool.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/build/nonogl-pascal-smoke"
+OUT="$ROOT/build/iugl-pascal-smoke"
 FPC_BIN="${FPC:-fpc}"
 
 if ! command -v "$FPC_BIN" >/dev/null 2>&1; then
     echo "fpc not found (set FPC or install Free Pascal 3.2.2)" >&2
     exit 1
 fi
-if [ ! -f "$ROOT/bin/libnonogl.so" ]; then
-    echo "bin/libnonogl.so not found; run tools/build.sh first" >&2
+if [ ! -f "$ROOT/bin/libiugl.so" ]; then
+    echo "bin/libiugl.so not found; run tools/build.sh first" >&2
     exit 1
 fi
 if ! command -v xvfb-run >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1; then
@@ -19,8 +19,8 @@ if ! command -v xvfb-run >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1
 fi
 
 mkdir -p "$OUT/assets"
-"$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/nonogl" "-Fl$ROOT/bin" \
-    "-FE$OUT" "-FU$OUT" "$ROOT/pascal/nonogl/tests/smoke.pas"
+"$FPC_BIN" -Mobjfpc -Sh "-Fu$ROOT/pascal/iugl" "-Fl$ROOT/bin" \
+    "-FE$OUT" "-FU$OUT" "$ROOT/pascal/iugl/tests/smoke.pas"
 cp "$ROOT/spec/fixtures/test.png" "$OUT/assets/test.png"
 PNG="$OUT/smoke.png"
 rm -f "$PNG"
@@ -42,7 +42,7 @@ for i in $(seq 1 60); do
         echo "smoke exited before window appeared" >&2
         exit 1
     fi
-    wid="$(xdotool search --onlyvisible --name "Nonogl Pascal smoke" 2>/dev/null | head -n 1 || true)"
+    wid="$(xdotool search --onlyvisible --name "Iugl Pascal smoke" 2>/dev/null | head -n 1 || true)"
     if [ -n "$wid" ]; then break; fi
     sleep 0.1
 done

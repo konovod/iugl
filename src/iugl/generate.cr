@@ -1,4 +1,4 @@
-require "./libnonogui"
+require "./ffi"
 
 private def fine_name(s)
   return s if s == "RES"

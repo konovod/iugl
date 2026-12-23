@@ -1,5 +1,5 @@
-# Builds native/nonogl/nonogl.lpr with Free Pascal into bin\nonogl.dll and
-# bin\nonogl.lib (import library for the Crystal linker).
+# Builds native/iugl/iugl.lpr with Free Pascal into bin\iugl.dll and
+# bin\iugl.lib (import library for the Crystal linker).
 # ASCII only: Windows PowerShell 5.1 reads scripts as ANSI.
 [CmdletBinding()]
 param(
@@ -10,8 +10,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $root 'bin'
 $build = Join-Path $root 'build\native'
-$src = Join-Path $root 'native\nonogl\src'
-$lpr = Join-Path $root 'native\nonogl\nonogl.lpr'
+$src = Join-Path $root 'native\iugl\src'
+$lpr = Join-Path $root 'native\iugl\iugl.lpr'
 New-Item -ItemType Directory -Force -Path $bin, $build | Out-Null
 
 $fpc = $null
@@ -40,12 +40,12 @@ if (-not $fpc) {
 }
 
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-Write-Host "building nonogl.dll with $fpc ..."
+Write-Host "building iugl.dll with $fpc ..."
 & $fpc -Twin64 -Mdelphi -O2 -Xs -vew -WG "-Fu$src" "-FU$build" "-FE$build" $lpr
 if ($LASTEXITCODE -ne 0) { throw "fpc failed with $LASTEXITCODE" }
-$dll = Join-Path $build 'nonogl.dll'
-if (-not (Test-Path $dll)) { throw "nonogl.dll not produced in $build" }
-Copy-Item $dll (Join-Path $bin 'nonogl.dll') -Force
+$dll = Join-Path $build 'iugl.dll'
+if (-not (Test-Path $dll)) { throw "iugl.dll not produced in $build" }
+Copy-Item $dll (Join-Path $bin 'iugl.dll') -Force
 
 # Import library: gendef + dlltool (mingw) or lib.exe (MSVC).
 $gendef = $null
@@ -57,22 +57,22 @@ if (-not $gendef) {
     $cmd = Get-Command gendef.exe -ErrorAction SilentlyContinue
     if ($cmd) { $gendef = $cmd.Source }
 }
-$checkedInDef = Join-Path $root 'native\nonogl\nonogl.def'
+$checkedInDef = Join-Path $root 'native\iugl\iugl.def'
 if (-not $gendef -and -not (Test-Path $checkedInDef)) {
     throw 'gendef.exe not found (set MINGW_DIR or put it on PATH)'
 }
 
 Push-Location $build
 try {
-    $def = Join-Path $build 'nonogl.def'
+    $def = Join-Path $build 'iugl.def'
     if ($gendef) {
-        & $gendef nonogl.dll | Out-Null
-        if (-not (Test-Path $def)) { throw 'gendef did not produce nonogl.def' }
+        & $gendef iugl.dll | Out-Null
+        if (-not (Test-Path $def)) { throw 'gendef did not produce iugl.def' }
     } else {
         Copy-Item $checkedInDef $def -Force
-        Write-Host 'gendef not found, using checked-in native/nonogl/nonogl.def'
+        Write-Host 'gendef not found, using checked-in native/iugl/iugl.def'
     }
-    $libOut = Join-Path $bin 'nonogl.lib'
+    $libOut = Join-Path $bin 'iugl.lib'
     $dlltool = $null
     if ($MingwDir) {
         $candidate = Join-Path $MingwDir 'dlltool.exe'
@@ -105,5 +105,5 @@ try {
 
 $sw.Stop()
 Write-Host ("library: {0} bytes dll, {1} bytes lib -> bin ({2:n1} s)" -f
-    (Get-Item (Join-Path $bin 'nonogl.dll')).Length,
-    (Get-Item (Join-Path $bin 'nonogl.lib')).Length, $sw.Elapsed.TotalSeconds)
+    (Get-Item (Join-Path $bin 'iugl.dll')).Length,
+    (Get-Item (Join-Path $bin 'iugl.lib')).Length, $sw.Elapsed.TotalSeconds)

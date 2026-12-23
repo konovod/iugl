@@ -1,7 +1,7 @@
 # iugl
 
 Декларативная GUI-библиотека на чистом OpenGL 3.3 core: нативное ядро
-`nonogl` на Free Pascal (Windows DLL и Linux `.so`) и высокоуровневые обёртки
+`iugl` на Free Pascal (Windows DLL и Linux `.so`) и высокоуровневые обёртки
 для Crystal и Pascal. Работает без LCL, Lazarus-пакетов, Qt и других
 GUI-фреймворков.
 
@@ -11,9 +11,9 @@ GUI-фреймворков.
 
 | Путь | Что это |
 | --- | --- |
-| `native/nonogl/` | Нативное ядро: Win32 + WGL (Windows) и SDL2 + OpenGL + GTK3 (Linux), дерево узлов, hit-test, события, GL-батчер, текст GDI/FreeType, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/nonogl.h`. |
-| `src/nonogl/` | Crystal-биндинг `NONOGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Scroll`, `Flow`, `Label`, `Button`, `CheckBox`, `ListBox`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`, `Picture`, `Edit`, фигуры, события, PNG-скины). Точка входа — `src/nonogl.cr`. |
-| `pascal/nonogl/` | Pascal-обёртка `nonogl_api.pas` + `nonogl_ui.pas` поверх `nonogl` без LCL. |
+| `native/iugl/` | Нативное ядро: Win32 + WGL (Windows) и SDL2 + OpenGL + GTK3 (Linux), дерево узлов, hit-test, события, GL-батчер, текст GDI/FreeType, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/iugl.h`. |
+| `src/iugl/` | Crystal-биндинг `IUGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Scroll`, `Flow`, `Label`, `Button`, `CheckBox`, `ListBox`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`, `Picture`, `Edit`, фигуры, события, PNG-скины). Точка входа — `src/iugl.cr`. |
+| `pascal/iugl/` | Pascal-обёртка `iugl_api.pas` + `iugl_ui.pas` поверх `iugl` без LCL. |
 | `examples/` | Минимальные примеры на Crystal и Pascal. |
 | `spec/` | Headless-спеки Crystal-рантайма. |
 | `docs/` | Архитектура, C ABI, реактивная модель, скролл, Pascal-обёртка, сборка. |
@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 ```
 
-`tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`.
+`tools\build.ps1` собирает `bin\iugl.dll` и `bin\iugl.lib`.
 
 Linux x86_64: FPC 3.2.2, SDL2 (>= 2.0.10), GTK3, FreeType, Fontconfig.
 Для Crystal-спек и примеров нужны Crystal 1.22.3 и `libgc-dev` (Boehm GC,
@@ -42,17 +42,17 @@ bash tools/build.sh
 bash tools/test.sh
 ```
 
-`tools/build.sh` собирает `bin/libnonogl.so`; подробности и зависимости —
+`tools/build.sh` собирает `bin/libiugl.so`; подробности и зависимости —
 в [`docs/linux.md`](docs/linux.md).
 
 ## Использование из Crystal
 
 В проекте-потребителе добавьте `iugl\src` в `CRYSTAL_PATH`, а `iugl\bin` в
-`CRYSTAL_LIBRARY_PATH` (на Windows также `PATH` для `nonogl.dll`, на Linux —
-`LD_LIBRARY_PATH` для `libnonogl.so`), затем:
+`CRYSTAL_LIBRARY_PATH` (на Windows также `PATH` для `iugl.dll`, на Linux —
+`LD_LIBRARY_PATH` для `libiugl.so`), затем:
 
 ```crystal
-require "nonogl"
+require "iugl"
 
 class HelloForm < GUI::Form
   def gui
@@ -73,12 +73,12 @@ GUI.run(HelloForm.new(text: "hello", width: 640, height: 480))
 
 ## Использование из Pascal
 
-Добавьте `iugl\pascal\nonogl` в путь поиска модулей FPC (`-Fu`), положите
-`nonogl.dll` рядом с `.exe` (на Linux — `libnonogl.so` в `LD_LIBRARY_PATH` или
-`-Fl iugl/bin`) и подключайте `nonogl_ui`:
+Добавьте `iugl\pascal\iugl` в путь поиска модулей FPC (`-Fu`), положите
+`iugl.dll` рядом с `.exe` (на Linux — `libiugl.so` в `LD_LIBRARY_PATH` или
+`-Fl iugl/bin`) и подключайте `iugl_ui`:
 
 ```pascal
-uses SysUtils, nonogl_ui;
+uses SysUtils, iugl_ui;
 ```
 
 ## Документация

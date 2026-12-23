@@ -1,4 +1,4 @@
-require "nonogl"
+require "iugl"
 
 # Shows the added controls and the PNG skin API. Run from the repository root:
 #   crystal run examples/crystal/controls.cr
@@ -25,8 +25,8 @@ class ControlsForm < GUI::Form
           panel(width: 500, height: 400, color: 0x5A4A2AFF_u32)
         end
 
-        # Skins are optional PNG textures (RES::* or NONOGL.load_texture).
-        tex = NONOGL.load_texture("spec/fixtures/test.png".to_unsafe)
+        # Skins are optional PNG textures (RES::* or IUGL.load_texture).
+        tex = IUGL.load_texture("spec/fixtures/test.png".to_unsafe)
         if tex >= 0
           img = GUI::Image.new(tex.to_u32)
           btn = button(text: "Skinned", x: 560, y: 40, width: 140, height: 40)

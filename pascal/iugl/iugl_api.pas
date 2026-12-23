@@ -1,4 +1,4 @@
-unit nonogl_api;
+unit iugl_api;
 {$mode objfpc}{$H+}
 {$codepage utf8}
 
@@ -6,9 +6,9 @@ interface
 
 const
   {$IFDEF MSWINDOWS}
-  NGL_LIB = 'nonogl.dll';
+  NGL_LIB = 'iugl.dll';
   {$ELSE}
-  NGL_LIB = 'nonogl';
+  NGL_LIB = 'iugl';
   {$ENDIF}
 
   NGL_SHAPE_ELLIPSE = 0;

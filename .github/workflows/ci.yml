@@ -31,7 +31,7 @@ jobs:
         run: ./tools/test-crystal.ps1
       - name: Pascal smoke
         shell: pwsh
-        run: ./tools/test-nonogl-pascal.ps1 -SkipIfGraphicsUnavailable
+        run: ./tools/test-iugl-pascal.ps1 -SkipIfGraphicsUnavailable
       - name: Examples
         shell: pwsh
         run: ./tools/test-examples.ps1
@@ -40,8 +40,8 @@ jobs:
         with:
           name: iugl-win64
           path: |
-            bin/nonogl.dll
-            bin/nonogl.lib
+            bin/iugl.dll
+            bin/iugl.lib
 
   linux:
     runs-on: ubuntu-latest
@@ -68,4 +68,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iugl-linux-x86_64
-          path: bin/libnonogl.so
+          path: bin/libiugl.so

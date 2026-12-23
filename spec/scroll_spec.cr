@@ -1,5 +1,5 @@
 require "spec"
-require "nonogl"
+require "iugl"
 
 # Headless checks for Scroll viewport state and its Crystal API.
 class ScrollSpecForm < GUI::Form
@@ -63,8 +63,8 @@ describe "scroll widget" do
     p = GUI::Panel.new(form, width: 100, height: 100)
     GUI::Panel.new(p, x: 0, y: 0, width: 500, height: 500)
     GUI.apply_updates
-    NONOGL.get_scroll_max_x(p.handle).should eq(0)
-    NONOGL.get_scroll_max_y(p.handle).should eq(0)
+    IUGL.get_scroll_max_x(p.handle).should eq(0)
+    IUGL.get_scroll_max_y(p.handle).should eq(0)
   end
 
   it "scrolls an auto-sized Flow inside Scroll" do
@@ -74,11 +74,11 @@ describe "scroll widget" do
     flow = GUI::Flow.new(host, x: 0, y: 0, width: 180, autowrap: true)
     20.times { GUI::Panel.new(flow, width: 80, height: 20) }
     GUI.apply_updates
-    NONOGL.get_w(flow.handle).should eq(160)
-    NONOGL.get_h(flow.handle).should eq(200)
+    IUGL.get_w(flow.handle).should eq(160)
+    IUGL.get_h(flow.handle).should eq(200)
     host.scroll_max_x.should eq(0)
     host.scroll_max_y.should eq(50)
-    NONOGL.get_scroll_max_x(flow.handle).should eq(0)
-    NONOGL.get_scroll_max_y(flow.handle).should eq(0)
+    IUGL.get_scroll_max_x(flow.handle).should eq(0)
+    IUGL.get_scroll_max_y(flow.handle).should eq(0)
   end
 end

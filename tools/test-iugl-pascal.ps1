@@ -1,12 +1,12 @@
-# Builds and smoke-tests the Pascal OOP wrapper over nonogl.dll.
-# ASCII only (Windows PowerShell 5.1). Artifacts stay in build\nonogl-pascal-smoke.
+# Builds and smoke-tests the Pascal OOP wrapper over iugl.dll.
+# ASCII only (Windows PowerShell 5.1). Artifacts stay in build\iugl-pascal-smoke.
 param(
     [switch]$SkipBuild,
     [switch]$SkipIfGraphicsUnavailable
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $root 'build\nonogl-pascal-smoke'
+$out = Join-Path $root 'build\iugl-pascal-smoke'
 
 function Find-Fpc {
     if ($env:LAZARUS_DIR) {
@@ -105,12 +105,12 @@ try {
             Write-Host 'SKIP wrapper smoke: set LAZARUS_DIR or add fpc.exe to PATH'
             exit 0
         }
-        & $fpc -Mobjfpc -Sh "-Fu$(Join-Path $root 'pascal\nonogl')" "-FE$out" "-FU$out" (Join-Path $root 'pascal\nonogl\tests\smoke.pas') 2>&1 | ForEach-Object { Write-Host $_ }
+        & $fpc -Mobjfpc -Sh "-Fu$(Join-Path $root 'pascal\iugl')" "-FE$out" "-FU$out" (Join-Path $root 'pascal\iugl\tests\smoke.pas') 2>&1 | ForEach-Object { Write-Host $_ }
         if ($LASTEXITCODE -ne 0) { throw 'wrapper smoke build failed' }
     }
-    $dll = Join-Path $root 'bin\nonogl.dll'
-    if (-not (Test-Path $dll)) { throw 'bin\nonogl.dll not found' }
-    Copy-Item $dll (Join-Path $out 'nonogl.dll') -Force
+    $dll = Join-Path $root 'bin\iugl.dll'
+    if (-not (Test-Path $dll)) { throw 'bin\iugl.dll not found' }
+    Copy-Item $dll (Join-Path $out 'iugl.dll') -Force
     $assets = Join-Path $out 'assets'
     New-Item -ItemType Directory -Force -Path $assets | Out-Null
     Copy-Item (Join-Path $root 'spec\fixtures\test.png') (Join-Path $assets 'test.png') -Force
