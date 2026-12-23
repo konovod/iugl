@@ -14,6 +14,8 @@ $env:CRYSTAL_PATH = "$(Join-Path $root 'src');$(& $crystal env CRYSTAL_PATH)"
 if ($LASTEXITCODE -ne 0) { throw 'Crystal example build failed' }
 & $crystal build (Join-Path $root 'examples\crystal\controls.cr') -o (Join-Path $build 'controls-crystal.exe')
 if ($LASTEXITCODE -ne 0) { throw 'Crystal controls example build failed' }
+& $crystal build (Join-Path $root 'examples\crystal\gallery.cr') -o (Join-Path $build 'gallery-crystal.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Crystal gallery example build failed' }
 
 $fpc = $null
 if ($env:LAZARUS_DIR) {

@@ -48,6 +48,7 @@ exports
   ngl_set_text name 'ngl_set_text',
   ngl_get_text name 'ngl_get_text',
   ngl_set_align name 'ngl_set_align',
+  ngl_set_layout_align name 'ngl_set_layout_align',
   ngl_set_color name 'ngl_set_color',
   ngl_set_transparent name 'ngl_set_transparent',
   ngl_set_border name 'ngl_set_border',

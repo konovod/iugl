@@ -29,6 +29,16 @@ enum ngl_shape {
 
 enum ngl_align { NGL_ALIGN_LEFT = 0, NGL_ALIGN_CENTER = 1, NGL_ALIGN_RIGHT = 2 };
 enum ngl_valign { NGL_VALIGN_TOP = 0, NGL_VALIGN_CENTER = 1, NGL_VALIGN_BOTTOM = 2 };
+/* Legacy container alignment inside a non-Flow parent. */
+enum ngl_layout_align {
+    NGL_LAYOUT_NONE = 0,
+    NGL_LAYOUT_CLIENT = 1,
+    NGL_LAYOUT_TOP = 2,
+    NGL_LAYOUT_BOTTOM = 3,
+    NGL_LAYOUT_LEFT = 4,
+    NGL_LAYOUT_RIGHT = 5,
+    NGL_LAYOUT_CENTER = 6
+};
 
 enum ngl_event_type {
     NGL_EVT_NONE = 0,
@@ -176,6 +186,7 @@ NGL_API void ngl_raise(ngl_node node);
 NGL_API void ngl_set_text(ngl_node node, const char* value);
 NGL_API const char* ngl_get_text(ngl_node node);
 NGL_API void ngl_set_align(ngl_node node, int32_t value);
+NGL_API void ngl_set_layout_align(ngl_node node, int32_t value);
 NGL_API void ngl_set_color(ngl_node node, uint32_t rgba);
 NGL_API void ngl_set_transparent(ngl_node node, int value);
 NGL_API void ngl_set_border(ngl_node node, int value);

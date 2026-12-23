@@ -149,6 +149,7 @@ procedure ngl_raise(node: TNodeHandle); cdecl;
 procedure ngl_set_text(node: TNodeHandle; value: PAnsiChar); cdecl;
 function ngl_get_text(node: TNodeHandle): PAnsiChar; cdecl;
 procedure ngl_set_align(node: TNodeHandle; value: Int32); cdecl;
+procedure ngl_set_layout_align(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_color(node: TNodeHandle; rgba: LongWord); cdecl;
 procedure ngl_set_transparent(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_border(node: TNodeHandle; value: Boolean); cdecl;
@@ -262,7 +263,7 @@ type
     Border, Transparent: Boolean;
     Text, FontName, TextCache: string;
     FontColor: TColor32;
-    FontHeight, FontStyle, Align, Valign: Integer;
+    FontHeight, FontStyle, Align, Valign, LayoutAlign: Integer;
     PasswordChar, Cursor: Integer;
     EditBorder, Focused: Boolean;
     Shape: Integer;
@@ -358,6 +359,7 @@ begin
   FontColor := $FFCCCCCC;
   Align := 0;
   Valign := 0;
+  LayoutAlign := 0;
   PasswordChar := 0;
   EditBorder := False;
   Brush := $FFFFFFFF;
@@ -543,6 +545,63 @@ procedure LayoutPages(N: TNode); forward;
 procedure CloseCombo; forward;
 function PageIsActive(N: TNode): Boolean; forward;
 
+procedure LayoutAlignChildren(N: TNode);
+var
+  i, l, t, r, b: Integer;
+  c: TNode;
+begin
+  if N.Kind in [nkFlow, nkScroll, nkPages] then Exit;
+  l := 0; t := 0; r := N.W; b := N.H;
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if not c.Visible then Continue;
+    case c.LayoutAlign of
+      2: begin
+        c.X := l;
+        c.Y := t;
+        c.W := Max(0, r - l);
+        Inc(t, c.H);
+      end;
+      3: begin
+        c.X := l;
+        c.W := Max(0, r - l);
+        Dec(b, c.H);
+        c.Y := b;
+      end;
+      4: begin
+        c.X := l;
+        c.Y := t;
+        c.H := Max(0, b - t);
+        Inc(l, c.W);
+      end;
+      5: begin
+        c.Y := t;
+        c.H := Max(0, b - t);
+        Dec(r, c.W);
+        c.X := r;
+      end;
+    end;
+  end;
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if not c.Visible then Continue;
+    case c.LayoutAlign of
+      1: begin
+        c.X := l;
+        c.Y := t;
+        c.W := Max(0, r - l);
+        c.H := Max(0, b - t);
+      end;
+      6: begin
+        c.X := l + (Max(0, r - l) - c.W) div 2;
+        c.Y := t + (Max(0, b - t) - c.H) div 2;
+      end;
+    end;
+  end;
+end;
+
 procedure LayoutTree(N: TNode); forward;
 procedure LayoutTree(N: TNode);
 var
@@ -551,6 +610,7 @@ begin
   if N = nil then Exit;
   if N.Kind = nkPages then
     LayoutPages(N);
+  LayoutAlignChildren(N);
   for i := 0 to N.Children.Count - 1 do
     LayoutTree(TNode(N.Children[i]));
   if N.Kind = nkFlow then
@@ -3999,6 +4059,17 @@ end;
 
 procedure ngl_set_align(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.Align := value; end;
+
+procedure ngl_set_layout_align(node: TNodeHandle; value: Int32); cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if n <> nil then
+  begin
+    n.LayoutAlign := value;
+    LayoutDirty := True;
+  end;
+end;
 
 procedure ngl_set_color(node: TNodeHandle; rgba: LongWord); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.Color := CR(rgba); end;

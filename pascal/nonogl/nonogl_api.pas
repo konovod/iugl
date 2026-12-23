@@ -149,6 +149,7 @@ procedure ngl_raise(node: TnglNode); cdecl; external NGL_LIB;
 procedure ngl_set_text(node: TnglNode; value: PAnsiChar); cdecl; external NGL_LIB;
 function ngl_get_text(node: TnglNode): PAnsiChar; cdecl; external NGL_LIB;
 procedure ngl_set_align(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_layout_align(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_color(node: TnglNode; rgba: LongWord); cdecl; external NGL_LIB;
 procedure ngl_set_transparent(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_border(node: TnglNode; value: Int32); cdecl; external NGL_LIB;

@@ -21,6 +21,14 @@ class RootPanelForm < GUI::Form
   end
 end
 
+def native_x(component : GUI::Component) : Int32
+  NONOGL.get_x(component.handle)
+end
+
+def native_y(component : GUI::Component) : Int32
+  NONOGL.get_y(component.handle)
+end
+
 def native_w(component : GUI::Component) : Int32
   NONOGL.get_w(component.handle)
 end
@@ -184,6 +192,26 @@ describe "Crystal wrapper defaults" do
     GUI.apply_updates
     native_w(explicit).should eq(123)
     native_h(explicit).should eq(45)
+  end
+
+  it "lays out aligned children in non-Flow containers" do
+    form = DefaultsForm.new(width: 400, height: 300)
+    form.boot
+
+    top = GUI::Panel.new(form, align: NONOGUI::Align::Top, height: 30)
+    bottom = GUI::Panel.new(form, align: NONOGUI::Align::Bottom, height: 20)
+    left = GUI::Panel.new(form, align: NONOGUI::Align::Left, width: 50)
+    right = GUI::Panel.new(form, align: NONOGUI::Align::Right, width: 60)
+    client = GUI::Panel.new(form, align: NONOGUI::Align::Client)
+    center = GUI::Panel.new(form, align: NONOGUI::Align::Center, width: 100, height: 40)
+    GUI.apply_updates
+
+    {native_x(top), native_y(top), native_w(top), native_h(top)}.should eq({0, 0, 400, 30})
+    {native_x(bottom), native_y(bottom), native_w(bottom), native_h(bottom)}.should eq({0, 280, 400, 20})
+    {native_x(left), native_y(left), native_w(left), native_h(left)}.should eq({0, 30, 50, 250})
+    {native_x(right), native_y(right), native_w(right), native_h(right)}.should eq({340, 30, 60, 250})
+    {native_x(client), native_y(client), native_w(client), native_h(client)}.should eq({50, 30, 290, 250})
+    {native_x(center), native_y(center), native_w(center), native_h(center)}.should eq({145, 135, 100, 40})
   end
 
   it "keeps auto sizes across declarative re-renders" do

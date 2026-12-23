@@ -23,6 +23,7 @@ ngl_create_button / ngl_create_checkbox / ngl_create_listbox / ngl_create_flow
 ngl_create_slider / ngl_create_progressbar / ngl_create_scroll
 ngl_create_memo / ngl_create_combobox / ngl_create_pages / ngl_pages_add_page
 ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
+ngl_set_layout_align (Client/Top/Bottom/Left/Right/Center для обычных контейнеров)
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
 ngl_set_button_pressed / ngl_get_button_pressed
@@ -51,6 +52,10 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
 ### Расширения относительно LCL-nonogui
 
 - цвета `0xRRGGBBAA` с альфой;
+- `ngl_set_layout_align` раскладывает детей `Window`/`Panel`/`Page` по краям,
+  в оставшейся области (`Client`) или по центру; `Flow`, `Scroll` и `Pages`
+  раскладывают детей сами. Текстовое выравнивание задают отдельные
+  `ngl_set_align` / `ngl_set_text_align` / `ngl_set_text_layout`;
 - `ngl_set_click_through` = `hitTest = false` для узла и поддерева;
 - `ngl_raise` / `ngl_set_parent` без пересадки HWND;
 - `ngl_move_node(node, parent, index)` переставляет/вставляет узел в список детей

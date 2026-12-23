@@ -259,6 +259,7 @@ lib NONOGL
   fun get_text = ngl_get_text(c : MyComponent) : UInt8*
   fun set_enabled = ngl_set_enabled(c : MyComponent, value : Bool)
   fun set_align = ngl_set_align(c : MyComponent, value : NONOGUI::Align)
+  fun set_layout_align = ngl_set_layout_align(c : MyComponent, value : NONOGUI::Align)
   fun set_parent = ngl_set_parent(c : MyComponent, value : MyComponent)
   fun move_node = ngl_move_node(c : MyComponent, parent : MyComponent, index : Int32)
   fun bring_to_front = ngl_raise(c : MyComponent)

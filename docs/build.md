@@ -64,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 | --- | --- |
 | `tools\test-crystal.ps1` | Headless Crystal-спеки: реактивная сверка дерева, ключи, `Edit`, `invalidate`, `Scroll`/`Flow`, новые контролы и скины. |
 | `tools\test-nonogl-pascal.ps1` | Собирает `pascal/nonogl/tests/smoke.pas`, проверяет доступность OpenGL отдельным probe, кликает по кнопке и проверяет снимок. |
-| `tools\test-examples.ps1` | Собирает минимальные примеры `examples/crystal/hello.cr`, `examples/crystal/controls.cr` и `examples/pascal/hello.pas`. |
+| `tools\test-examples.ps1` | Собирает примеры `examples/crystal/hello.cr`, `examples/crystal/controls.cr`, `examples/crystal/gallery.cr` и `examples/pascal/hello.pas`. |
 
 В CI Windows `test-nonogl-pascal.ps1` запускается с
 `-SkipIfGraphicsUnavailable`: если hosted-раннер не даёт окно/OpenGL 3.3,

@@ -110,7 +110,7 @@ module GUI
     gui_property visible : Bool = true, active: true
     gui_property margin : Int32 = 0
     gui_property childmargin : Int32 = 0
-    gui_property align : NONOGUI::Align = NONOGUI::Align::None
+    gui_property align : NONOGUI::Align = NONOGUI::Align::None, internal: layout_align
 
     gui_event MouseMove, on_mouse_move
     gui_event MouseBorder, on_mouse_border
