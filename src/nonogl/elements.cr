@@ -2,10 +2,38 @@ require "./libnonogui"
 require "./base"
 
 module GUI
+  # font_height is the historical name used by Label/Edit. Native has a single
+  # font height field, so both spellings point at the canonical font_size.
+  module FontHeightAlias
+    def font_height : Int32
+      font_size
+    end
+
+    def font_height=(value : Int32)
+      self.font_size = value
+    end
+
+    private def apply_extra_args(**args)
+      if value = args[:font_height]?
+        self.font_size = value
+      end
+    end
+  end
+
+  module FillParentDefaults
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_PANEL_WIDTH)
+    end
+
+    protected def default_height : Int32
+      parent_height_or(DEFAULT_PANEL_HEIGHT)
+    end
+  end
+
   {% for typ in %i(Button Edit Label Panel CheckBox Memo ListBox ComboBox) %}
     class {{typ.id}} < Component
       gui_property font_name : String = "default"
-      gui_property font_size : Int32 = 0
+      gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
       gui_property font_color : UInt32 = 0
       gui_property font_style : NONOGUI::FontStyle = NONOGUI::FontStyle::None
       gui_property text : String = "", active: {{typ == :Edit || typ == :Memo || typ == :ComboBox}}
@@ -36,6 +64,14 @@ module GUI
 
   {% for typ in %i(Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect) %}
     class {{typ.id}} < Component
+      protected def default_width : Int32
+        DEFAULT_SHAPE_SIZE
+      end
+
+      protected def default_height : Int32
+        DEFAULT_SHAPE_SIZE
+      end
+
       gui_property pen : UInt32 = 0, internal: pencolor
       gui_property brush : UInt32 = 0xFFFFFFFF, internal: brushcolor
       # pult: outline control
@@ -82,6 +118,8 @@ module GUI
   {% end %}
 
   class Flow
+    include FillParentDefaults
+
     gui_property vertical : Bool = false
     gui_property scrollable : Bool = false, internal: flow_scrollable
     gui_property autowrap : Bool = false
@@ -93,18 +131,67 @@ module GUI
   end
 
   class Label
+    include FontHeightAlias
+
     default_gui_property text
     # pult: exact pixel font and text placement
-    gui_property font_height : Int32 = 16
     gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
     gui_property text_layout : NONOGUI::TextLayout = NONOGUI::TextLayout::Top
+
+    protected def default_width : Int32
+      measured_text_width + LABEL_PAD_X
+    end
+
+    protected def default_height : Int32
+      effective_font_height + LABEL_PAD_Y
+    end
+
+    protected def property_changed(name : Symbol)
+      case name
+      when :text, :font_name, :font_size, :font_style
+        auto_resize unless @initializing
+      end
+    end
+
+    private def effective_font_height : Int32
+      size = @font_size
+      size > 0 ? size : 1
+    end
+
+    private def measured_text_width : Int32
+      return 0 if @text.empty?
+      name = @font_name
+      name = "Segoe UI" if name.empty? || name == "default"
+      height = effective_font_height
+      if (headless = ENV["NONOGL_HEADLESS"]?) && headless != "0"
+        # Headless specs do not initialize the OpenGL glyph atlas, so native
+        # ngl_measure_text cannot rasterize glyphs there. Keep a deterministic
+        # approximation for tree tests only; real apps use native metrics.
+        chars = @text.each_char.size
+        factor = @font_style.bold? ? 0.60 : 0.55
+        return (chars * height * factor).ceil.to_i.clamp(1, Int32::MAX)
+      end
+      width = NONOGL.measure_text(name.to_unsafe, height, @font_style.bold?, @text.to_unsafe)
+      width > 0 ? width : 0
+    end
+
+    private def auto_resize
+      set_default_width(default_width) unless @width_explicit
+      set_default_height(default_height) unless @height_explicit
+    end
   end
 
   class Button
     default_gui_property text
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
   end
 
   class Panel
+    include FillParentDefaults
+
     gui_property border : Bool = true
     # pult: solid background and flicker-free repaint
     gui_property color : UInt32 = 0x2C332F
@@ -162,6 +249,8 @@ module GUI
   end
 
   class Scroll
+    include FillParentDefaults
+
     gui_property vert_scroll : Bool = true
     gui_property horiz_scroll : Bool = true
     gui_property border : Bool = true
@@ -171,16 +260,39 @@ module GUI
     gui_property vertical : Bool = false
     gui_property value : Int32 = 50
     default_gui_property value
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_BAR_WIDTH)
+    end
+
+    protected def default_height : Int32
+      24
+    end
   end
 
   class Edit
+    include FontHeightAlias
+
     default_gui_property text
     # pult: pixel font, background and password masking
-    gui_property font_height : Int32 = 16
     gui_property color : UInt32 = 0x333333
     gui_property password_char : Int32 = 0
     gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
     gui_property border : Bool = true, internal: edit_border
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
+
+    protected def default_height : Int32
+      height = effective_font_height + 12
+      height < DEFAULT_CONTROL_HEIGHT ? DEFAULT_CONTROL_HEIGHT : height
+    end
+
+    private def effective_font_height : Int32
+      size = @font_size
+      size > 0 ? size : 1
+    end
 
     # pult: ChangeEvent#text cannot be trusted (the pointer arrives truncated in
     # the callback); read the native control instead. ui_component_get_text
@@ -195,22 +307,42 @@ module GUI
     gui_property horiz_scroll : Bool = false
     gui_property autowrap : Bool = false
     gui_property border : Bool = true
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
+
+    protected def default_height : Int32
+      DEFAULT_MEMO_HEIGHT
+    end
   end
 
   class Slider
     gui_property vertical : Bool = false
     gui_property value : Int32 = 50, active: true
     default_gui_property value
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_BAR_WIDTH)
+    end
   end
 
   class ListBox
     gui_property index : Int32 = -1, active: true
     gui_property border : Bool = true
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
   end
 
   class ComboBox
     gui_property index : Int32 = -1, active: true
     gui_property items : String = "", internal: all_lines
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
   end
 
   class CheckBox
@@ -229,6 +361,8 @@ module GUI
   end
 
   class Pages
+    include FillParentDefaults
+
     gui_property index : Int32 = 0, active: true
 
     def page(**args, &)
@@ -263,6 +397,14 @@ module GUI
     # pult: false draws 1:1 without StretchBlt (baked tiles and rows)
     gui_property stretch : Bool = true
     default_gui_property image
+
+    protected def default_width : Int32
+      DEFAULT_PICTURE_SIZE
+    end
+
+    protected def default_height : Int32
+      DEFAULT_PICTURE_SIZE
+    end
   end
 
   macro load_images(dir)

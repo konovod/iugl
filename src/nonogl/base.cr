@@ -26,6 +26,20 @@ module GUI
 
   FRAME_TIME = 1.0 / 60.0
 
+  # Matches the native/Pascal default text height (Segoe UI, 16 px).
+  DEFAULT_FONT_HEIGHT    = 16
+  DEFAULT_CONTROL_WIDTH  = 100
+  DEFAULT_CONTROL_HEIGHT = 32
+  DEFAULT_PANEL_WIDTH    = 200
+  DEFAULT_PANEL_HEIGHT   = 120
+  DEFAULT_FIELD_WIDTH    = 200
+  DEFAULT_BAR_WIDTH      = 160
+  DEFAULT_MEMO_HEIGHT    = 96
+  DEFAULT_SHAPE_SIZE     = 64
+  DEFAULT_PICTURE_SIZE   = 100
+  LABEL_PAD_X            = 4
+  LABEL_PAD_Y            = 8
+
   annotation GuiProperty
   end
   annotation GuiActiveProperty
@@ -38,7 +52,7 @@ module GUI
   alias Key = String | Int64
 
   abstract class Component
-    macro gui_property(item, *, active = false, internal = false)
+    macro gui_property(item, *, active = false, internal = false, track_size = false)
       @[GuiProperty(name: {{internal || item.var}})]
       {% if active %} @[GuiActiveProperty] {% end %}
       @{{item}}
@@ -49,6 +63,10 @@ module GUI
         @changed = true
         @{{item.var.id}}_changed = true
         @{{item.var.id}} = value
+        {% if track_size %}
+          @{{item.var.id}}_explicit = true
+        {% end %}
+        property_changed(:{{item.var.id}})
         GUI.mark_property_dirty(self)
       end
 
@@ -86,8 +104,8 @@ module GUI
 
     gui_property x : Int32 = 0, active: true
     gui_property y : Int32 = 0, active: true
-    gui_property width : Int32 = 0, internal: w, active: true
-    gui_property height : Int32 = 0, internal: h, active: true
+    gui_property width : Int32 = 0, internal: w, active: true, track_size: true
+    gui_property height : Int32 = 0, internal: h, active: true, track_size: true
     gui_property enabled : Bool = true
     gui_property visible : Bool = true, active: true
     gui_property margin : Int32 = 0
@@ -112,6 +130,12 @@ module GUI
 
     @alive = true
     @render_block : Proc(Nil)? = nil
+    @width_explicit = false
+    @height_explicit = false
+    @initializing = false
+
+    protected def property_changed(name : Symbol)
+    end
 
     def alive?
       @alive
@@ -165,10 +189,16 @@ module GUI
           self.{{ivar}} = args[:{{ivar}}]?.not_nil!
         end
       {% end %}
+      apply_extra_args(**args)
+    end
+
+    private def apply_extra_args(**args)
     end
 
     def initialize(@parent : Component?, **args)
+      @initializing = true
       apply_args(**args)
+      apply_default_sizes
       @handle = create_handle(@parent)
       if @handle == 0
         raise "failed to create native #{self.class}: #{GUI.native_error}"
@@ -178,6 +208,57 @@ module GUI
       end
       GUI::BY_HANDLE[@handle] = self
       NONOGL.set_visible(@handle, @visible)
+      @initializing = false
+    end
+
+    # Applies default dimensions to every axis that was not set explicitly by
+    # the caller. Explicit zeros stay explicit.
+    protected def apply_default_sizes
+      set_default_width(default_width) unless @width_explicit
+      set_default_height(default_height) unless @height_explicit
+    end
+
+    protected def default_width : Int32
+      DEFAULT_CONTROL_WIDTH
+    end
+
+    protected def default_height : Int32
+      DEFAULT_CONTROL_HEIGHT
+    end
+
+    protected def set_default_width(value : Int32)
+      return if @width == value
+      @width = value
+      @width_changed = true
+      @changed = true
+      GUI.mark_property_dirty(self)
+    end
+
+    protected def set_default_height(value : Int32)
+      return if @height == value
+      @height = value
+      @height_changed = true
+      @changed = true
+      GUI.mark_property_dirty(self)
+    end
+
+    protected def parent_size : Tuple(Int32, Int32)
+      par = @parent
+      return {0, 0} unless par
+      # Form width/height are active properties set before its first gui call;
+      # flush pending values so children see the real initial parent size.
+      par.update_properties if par.alive? && par.handle != 0
+      width = par.width
+      height = par.height
+      {width > 0 ? width : 0, height > 0 ? height : 0}
+    end
+
+    protected def parent_width_or(fallback : Int32) : Int32
+      (value = parent_size[0]) > 0 ? value : fallback
+    end
+
+    protected def parent_height_or(fallback : Int32) : Int32
+      (value = parent_size[1]) > 0 ? value : fallback
     end
 
     def self.show(**args)

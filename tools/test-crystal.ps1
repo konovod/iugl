@@ -14,7 +14,7 @@ $env:PATH = "$bin;$env:PATH"
 $env:NONOGL_HEADLESS = '1'
 Push-Location $root
 try {
-    & $crystal spec 'spec\reactive_spec.cr' 'spec\scroll_spec.cr' --no-color
+    & $crystal spec 'spec\reactive_spec.cr' 'spec\scroll_spec.cr' 'spec\defaults_spec.cr' --no-color
     if ($LASTEXITCODE -ne 0) { throw "Crystal specs failed ($LASTEXITCODE)" }
 } finally {
     Pop-Location
