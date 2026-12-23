@@ -13,7 +13,9 @@ type
   TNgKeyEvent = procedure(Sender: TObject; var Key: Word; Shift: TShiftState) of object;
   TNgHAlign = (haLeft, haCenter, haRight);
   TNgVAlign = (vaTop, vaCenter, vaBottom);
-  TNgButtonState = (bsNormal, bsPressed, bsDisabled);
+  TNgButtonState = (bsNormal, bsPressed, bsDisabled, bsHover);
+  TNgChangeEvent = procedure(Sender: TObject; AValue: Integer) of object;
+  TNgScrollEvent = procedure(Sender: TObject; AX, AY, AMaxX, AMaxY: Integer) of object;
 
   TNgApplication = class;
   TNgControl = class;
@@ -43,6 +45,8 @@ type
     procedure SetOnMouseDown(AValue: TNgNotifyEvent);
     procedure SetOnMouseUp(AValue: TNgNotifyEvent);
     procedure UpdateAutoClickThrough;
+    function GetWidth: Integer;
+    function GetHeight: Integer;
   protected
     function CreateNative(AParentHandle: TnglNode): TnglNode; virtual;
     procedure Resized; virtual;
@@ -63,12 +67,21 @@ type
     procedure DoMouseUp; virtual;
     procedure DoMouseEnter; virtual;
     procedure DoMouseLeave; virtual;
+    procedure DoValueChange(AValue: Integer); virtual;
+    procedure DoScroll(AX, AY, AMaxX, AMaxY: Integer); virtual;
+    function LoadSkinImage(APart: Integer; const AFileName: string;
+      ALeft: Integer = 0; ATop: Integer = 0; ARight: Integer = 0;
+      ABottom: Integer = 0; AScale: Single = 1.0): Boolean;
+    procedure SetPartImage(APart, AImageId, ALeft, ATop, ARight, ABottom: Integer;
+      AScale: Single = 1.0);
+    procedure ClearSkinImage(APart: Integer);
+    function SkinImageId(APart: Integer): Integer;
     property Handle: TnglNode read FHandle;
     property Parent: TNgControl read FParent;
     property Left: Integer read FLeft write SetLeft;
     property Top: Integer read FTop write SetTop;
-    property Width: Integer read FWidth write SetWidth;
-    property Height: Integer read FHeight write SetHeight;
+    property Width: Integer read GetWidth write SetWidth;
+    property Height: Integer read GetHeight write SetHeight;
     property Tag: PtrInt read FTag write FTag;
     property Visible: Boolean read FVisible write SetVisible;
     property Enabled: Boolean read FEnabled write SetEnabled;
@@ -120,6 +133,17 @@ type
     procedure EnsureVisible(AChild: TNgControl);
     procedure LoadScrollbarImage(AAxis, APart: Integer; const AFileName: string;
       ANine: Boolean; ALeft, ATop, ARight, ABottom: Integer; AScale: Single);
+  end;
+
+  TNgScroll = class(TNgPanel)
+  private
+    FOnScroll: TNgScrollEvent;
+    procedure SetOnScroll(AValue: TNgScrollEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    procedure DoScroll(AX, AY, AMaxX, AMaxY: Integer); override;
+    property OnScroll: TNgScrollEvent read FOnScroll write SetOnScroll;
   end;
 
   TNgForm = class(TNgPanel)
@@ -239,11 +263,129 @@ type
     property OnChange: TNgNotifyEvent read FOnChange write SetOnChange;
   end;
 
-  TNgButton = class(TNgPanel)
+  TNgCheckBox = class(TNgControl)
+  private
+    FCaption: string;
+    FColor: TNgColor;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FOnChange: TNgChangeEvent;
+    procedure SetCaption(const AValue: string);
+    procedure SetChecked(AValue: Boolean);
+    function GetChecked: Boolean;
+    procedure SetColor(AValue: TNgColor);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure DoValueChange(AValue: Integer); override;
+    property Caption: string read FCaption write SetCaption;
+    property Checked: Boolean read GetChecked write SetChecked;
+    property Color: TNgColor read FColor write SetColor;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgListBox = class(TNgControl)
+  private
+    FItems: string;
+    FColor: TNgColor;
+    FBorder: Boolean;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FOnChange: TNgChangeEvent;
+    procedure SetItems(const AValue: string);
+    procedure SetIndex(AValue: Integer);
+    function GetIndex: Integer;
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure DoValueChange(AValue: Integer); override;
+    property Items: string read FItems write SetItems;
+    property Index: Integer read GetIndex write SetIndex;
+    property ItemIndex: Integer read GetIndex write SetIndex;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgSlider = class(TNgControl)
+  private
+    FVertical: Boolean;
+    FOnChange: TNgChangeEvent;
+    procedure SetValue(AValue: Integer);
+    function GetValue: Integer;
+    procedure SetVertical(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure DoValueChange(AValue: Integer); override;
+    property Value: Integer read GetValue write SetValue;
+    property Vertical: Boolean read FVertical write SetVertical;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgProgressBar = class(TNgControl)
+  private
+    FVertical: Boolean;
+    procedure SetValue(AValue: Integer);
+    function GetValue: Integer;
+    procedure SetVertical(AValue: Boolean);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    property Value: Integer read GetValue write SetValue;
+    property Vertical: Boolean read FVertical write SetVertical;
+  end;
+
+  TNgFlow = class(TNgControl)
+  private
+    FVertical: Boolean;
+    FAutowrap: Boolean;
+    FBorder: Boolean;
+    procedure SetVertical(AValue: Boolean);
+    procedure SetAutowrap(AValue: Boolean);
+    procedure SetBorder(AValue: Boolean);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    property Vertical: Boolean read FVertical write SetVertical;
+    property Autowrap: Boolean read FAutowrap write SetAutowrap;
+    property Border: Boolean read FBorder write SetBorder;
+  end;
+
+  TNgButton = class(TNgControl)
   private
     type
       TButtonAsset = record
-        FileName: string;
         TextureId: Integer;
         HasAsset: Boolean;
         Nine: Boolean;
@@ -251,43 +393,39 @@ type
         DesignW, DesignH, OrigW, OrigH: Integer;
       end;
   private
-    FImage: TNgImage;
-    FLabel: TNgLabel;
     FAssets: array[TNgButtonState] of TButtonAsset;
     FCaption: string;
+    FColor: TNgColor;
+    FBorder: Boolean;
     FFontName: string;
     FFontSize: Integer;
     FFontColor: TNgColor;
     FBold: Boolean;
-    FPressed: Boolean;
-    FMouseDown: Boolean;
-    procedure LayoutChildren;
-    procedure UpdateVisual;
+    procedure ApplyAsset(AState: TNgButtonState);
     procedure SetCaption(const AValue: string);
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
     procedure SetFontName(const AValue: string);
     procedure SetFontSize(AValue: Integer);
     procedure SetFontColor(AValue: TNgColor);
     procedure SetBold(AValue: Boolean);
     procedure SetPressed(AValue: Boolean);
-    function SelectedState: TNgButtonState;
+    function GetPressed: Boolean;
   protected
-    procedure Resized; override;
-    procedure EnabledChanged; override;
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
   public
     constructor Create(AParent: TNgControl); override;
-    destructor Destroy; override;
     procedure LoadAsset(AState: TNgButtonState; const AFileName: string);
     procedure ConfigureAsset(AState: TNgButtonState; ANine: Boolean;
       ALeft, ATop, ARight, ABottom, ADesignW, ADesignH, AOrigW, AOrigH: Integer);
-    procedure DoMouseDown; override;
-    procedure DoMouseUp; override;
-    procedure DoMouseLeave; override;
     property Caption: string read FCaption write SetCaption;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
     property FontName: string read FFontName write SetFontName;
     property FontSize: Integer read FFontSize write SetFontSize;
     property FontColor: TNgColor read FFontColor write SetFontColor;
     property Bold: Boolean read FBold write SetBold;
-    property Pressed: Boolean read FPressed write SetPressed;
+    property Pressed: Boolean read GetPressed write SetPressed;
   end;
 
   TNgTimer = class(TObject)
@@ -519,6 +657,58 @@ begin
   ngl_set_click_through(FHandle, Ord(FClickThrough));
 end;
 
+function TNgControl.GetWidth: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_w(FHandle)
+  else
+    Result := FWidth;
+end;
+
+function TNgControl.GetHeight: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_h(FHandle)
+  else
+    Result := FHeight;
+end;
+
+function TNgControl.LoadSkinImage(APart: Integer; const AFileName: string;
+  ALeft, ATop, ARight, ABottom: Integer; AScale: Single): Boolean;
+var
+  Id: Integer;
+begin
+  Result := False;
+  if (FHandle = 0) or (AFileName = '') or (not FileExists(AFileName)) then
+    Exit;
+  Id := FApp.LoadTexture(AFileName);
+  if Id < 0 then
+    Exit;
+  ngl_set_part_image(FHandle, APart, Id, ALeft, ATop, ARight, ABottom, AScale);
+  Result := True;
+end;
+
+procedure TNgControl.SetPartImage(APart, AImageId, ALeft, ATop, ARight,
+  ABottom: Integer; AScale: Single);
+begin
+  if FHandle <> 0 then
+    ngl_set_part_image(FHandle, APart, AImageId, ALeft, ATop, ARight, ABottom,
+      AScale);
+end;
+
+procedure TNgControl.ClearSkinImage(APart: Integer);
+begin
+  SetPartImage(APart, -1, 0, 0, 0, 0, 1.0);
+end;
+
+function TNgControl.SkinImageId(APart: Integer): Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_part_image(FHandle, APart)
+  else
+    Result := -1;
+end;
+
 procedure TNgControl.SetLeft(AValue: Integer);
 begin
   if FLeft = AValue then
@@ -669,6 +859,15 @@ begin
     FOnMouseLeave(Self);
 end;
 
+procedure TNgControl.DoValueChange(AValue: Integer);
+begin
+  DoChange;
+end;
+
+procedure TNgControl.DoScroll(AX, AY, AMaxX, AMaxY: Integer);
+begin
+end;
+
 { ---------- TNgPanel ---------- }
 
 constructor TNgPanel.Create(AParent: TNgControl);
@@ -797,12 +996,10 @@ procedure TNgPanel.LoadScrollbarImage(AAxis, APart: Integer;
   AScale: Single);
 var
   Id: Integer;
-  U: UTF8String;
 begin
   if (FHandle = 0) or (AFileName = '') or (not FileExists(AFileName)) then
     Exit;
-  U := UTF8String(AFileName);
-  Id := ngl_load_texture(PAnsiChar(U));
+  Id := FApp.LoadTexture(AFileName);
   if Id < 0 then
     Exit;
   if ANine then
@@ -810,6 +1007,24 @@ begin
       ABottom, AScale)
   else
     ngl_set_scrollbar_image(FHandle, AAxis, APart, Id, 0, 0, 0, 0, 1.0);
+end;
+
+{ ---------- TNgScroll ---------- }
+
+function TNgScroll.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_scroll(AParentHandle);
+end;
+
+procedure TNgScroll.SetOnScroll(AValue: TNgScrollEvent);
+begin
+  FOnScroll := AValue;
+end;
+
+procedure TNgScroll.DoScroll(AX, AY, AMaxX, AMaxY: Integer);
+begin
+  if Assigned(FOnScroll) then
+    FOnScroll(Self, AX, AY, AMaxX, AMaxY);
 end;
 
 { ---------- TNgForm ---------- }
@@ -1175,21 +1390,344 @@ begin
   Result := (FHandle <> 0) and (ngl_get_focus = FHandle);
 end;
 
+{ ---------- TNgCheckBox ---------- }
+
+constructor TNgCheckBox.Create(AParent: TNgControl);
+begin
+  FCaption := '';
+  FColor := $2C332FFF;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FOnChange := nil;
+  inherited Create(AParent);
+  SetCaption(FCaption);
+  SetColor(FColor);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+end;
+
+function TNgCheckBox.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_checkbox(AParentHandle);
+end;
+
+procedure TNgCheckBox.SetCaption(const AValue: string);
+begin
+  FCaption := AValue;
+  SetNativeText(FHandle, FCaption);
+end;
+
+procedure TNgCheckBox.SetChecked(AValue: Boolean);
+begin
+  if FHandle <> 0 then
+    ngl_set_checked(FHandle, Ord(AValue));
+end;
+
+function TNgCheckBox.GetChecked: Boolean;
+begin
+  Result := (FHandle <> 0) and (ngl_get_checked(FHandle) <> 0);
+end;
+
+procedure TNgCheckBox.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgCheckBox.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgCheckBox.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgCheckBox.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgCheckBox.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgCheckBox.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgCheckBox.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgListBox ---------- }
+
+constructor TNgListBox.Create(AParent: TNgControl);
+begin
+  FItems := '';
+  FColor := $2C332FFF;
+  FBorder := True;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FOnChange := nil;
+  inherited Create(AParent);
+  SetItems(FItems);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+end;
+
+function TNgListBox.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_listbox(AParentHandle);
+end;
+
+procedure TNgListBox.SetItems(const AValue: string);
+var
+  U: UTF8String;
+begin
+  FItems := AValue;
+  if FHandle = 0 then
+    Exit;
+  U := UTF8Encode(FItems);
+  ngl_set_all_lines(FHandle, PAnsiChar(U));
+end;
+
+procedure TNgListBox.SetIndex(AValue: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_set_index(FHandle, AValue);
+end;
+
+function TNgListBox.GetIndex: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_index(FHandle)
+  else
+    Result := -1;
+end;
+
+procedure TNgListBox.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgListBox.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then
+    ngl_set_border(FHandle, Ord(FBorder));
+end;
+
+procedure TNgListBox.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgListBox.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgListBox.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgListBox.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgListBox.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgListBox.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgSlider ---------- }
+
+constructor TNgSlider.Create(AParent: TNgControl);
+begin
+  FVertical := False;
+  FOnChange := nil;
+  inherited Create(AParent);
+  SetVertical(FVertical);
+end;
+
+function TNgSlider.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_slider(AParentHandle);
+end;
+
+procedure TNgSlider.SetValue(AValue: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_set_value(FHandle, AValue);
+end;
+
+function TNgSlider.GetValue: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_value(FHandle)
+  else
+    Result := 0;
+end;
+
+procedure TNgSlider.SetVertical(AValue: Boolean);
+begin
+  FVertical := AValue;
+  if FHandle <> 0 then
+    ngl_set_vertical(FHandle, Ord(FVertical));
+end;
+
+procedure TNgSlider.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgSlider.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgProgressBar ---------- }
+
+constructor TNgProgressBar.Create(AParent: TNgControl);
+begin
+  FVertical := False;
+  inherited Create(AParent);
+  SetVertical(FVertical);
+end;
+
+function TNgProgressBar.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_progressbar(AParentHandle);
+end;
+
+procedure TNgProgressBar.SetValue(AValue: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_set_value(FHandle, AValue);
+end;
+
+function TNgProgressBar.GetValue: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_value(FHandle)
+  else
+    Result := 0;
+end;
+
+procedure TNgProgressBar.SetVertical(AValue: Boolean);
+begin
+  FVertical := AValue;
+  if FHandle <> 0 then
+    ngl_set_vertical(FHandle, Ord(FVertical));
+end;
+
+{ ---------- TNgFlow ---------- }
+
+constructor TNgFlow.Create(AParent: TNgControl);
+begin
+  FVertical := False;
+  FAutowrap := False;
+  FBorder := False;
+  inherited Create(AParent);
+  SetBorder(FBorder);
+  SetVertical(FVertical);
+  SetAutowrap(FAutowrap);
+end;
+
+function TNgFlow.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_flow(AParentHandle);
+end;
+
+procedure TNgFlow.SetVertical(AValue: Boolean);
+begin
+  FVertical := AValue;
+  if FHandle <> 0 then
+    ngl_set_vertical(FHandle, Ord(FVertical));
+end;
+
+procedure TNgFlow.SetAutowrap(AValue: Boolean);
+begin
+  FAutowrap := AValue;
+  if FHandle <> 0 then
+    ngl_set_autowrap(FHandle, Ord(FAutowrap));
+end;
+
+procedure TNgFlow.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then
+    ngl_set_border(FHandle, Ord(FBorder));
+end;
+
 { ---------- TNgButton ---------- }
+
+function ButtonStatePart(AState: TNgButtonState): Integer;
+begin
+  case AState of
+    bsHover: Result := NGL_BUTTON_PART_HOVER;
+    bsPressed: Result := NGL_BUTTON_PART_PRESSED;
+    bsDisabled: Result := NGL_BUTTON_PART_DISABLED;
+  else
+    Result := NGL_BUTTON_PART_NORMAL;
+  end;
+end;
 
 constructor TNgButton.Create(AParent: TNgControl);
 var
   S: TNgButtonState;
 begin
   FCaption := '';
+  FColor := $3A63B0FF;
+  FBorder := False;
   FFontName := 'Segoe UI';
   FFontSize := 16;
   FFontColor := $FFFFFFFF;
-  FPressed := False;
-  FMouseDown := False;
+  FBold := False;
   for S := Low(TNgButtonState) to High(TNgButtonState) do
   begin
-    FAssets[S].FileName := '';
     FAssets[S].TextureId := -1;
     FAssets[S].HasAsset := False;
     FAssets[S].Nine := False;
@@ -1203,88 +1741,58 @@ begin
     FAssets[S].OrigH := 0;
   end;
   inherited Create(AParent);
-  FColor := $3A63B0FF;
-  if FHandle <> 0 then
-    ngl_set_color(FHandle, FColor);
-  FImage := TNgImage.Create(Self);
-  FLabel := TNgLabel.Create(Self);
-  FLabel.HAlign := haCenter;
-  FLabel.VAlign := vaCenter;
-  FLabel.FontName := FFontName;
-  FLabel.FontSize := FFontSize;
-  FLabel.FontColor := FFontColor;
-  LayoutChildren;
-  UpdateVisual;
+  SetCaption(FCaption);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
 end;
 
-destructor TNgButton.Destroy;
+function TNgButton.CreateNative(AParentHandle: TnglNode): TnglNode;
 begin
-  FImage := nil;
-  FLabel := nil;
-  inherited Destroy;
+  Result := ngl_create_button(AParentHandle);
 end;
 
-procedure TNgButton.Resized;
-begin
-  inherited Resized;
-  LayoutChildren;
-end;
-
-procedure TNgButton.EnabledChanged;
-begin
-  inherited EnabledChanged;
-  UpdateVisual;
-end;
-
-procedure TNgButton.LayoutChildren;
-begin
-  if (FImage = nil) or (FLabel = nil) then
-    Exit;
-  FImage.SetBounds(0, 0, Width, Height);
-  FLabel.SetBounds(0, 0, Width, Height);
-end;
-
-function TNgButton.SelectedState: TNgButtonState;
-begin
-  Result := bsNormal;
-  if (not Enabled) and FAssets[bsDisabled].HasAsset then
-    Result := bsDisabled
-  else if (FPressed or FMouseDown) and FAssets[bsPressed].HasAsset then
-    Result := bsPressed;
-  if (Result <> bsNormal) and (not FAssets[Result].HasAsset) then
-    Result := bsNormal;
-end;
-
-procedure TNgButton.UpdateVisual;
+procedure TNgButton.ApplyAsset(AState: TNgButtonState);
 var
-  S: TNgButtonState;
   A: TButtonAsset;
+  L, T, R, B: Integer;
+  Scale: Single;
 begin
-  if (FImage = nil) or (FLabel = nil) then
+  if FHandle = 0 then
     Exit;
-  S := SelectedState;
-  A := FAssets[S];
+  A := FAssets[AState];
   if A.HasAsset and (A.TextureId >= 0) then
   begin
-    FImage.SetTextureId(A.TextureId);
-    FImage.Configure(True, A.Nine, A.SliceLeft, A.SliceTop, A.SliceRight,
-      A.SliceBottom, A.DesignW, A.DesignH, A.OrigW, A.OrigH);
-    FImage.Visible := True;
+    if A.Nine then
+    begin
+      L := A.SliceLeft;
+      T := A.SliceTop;
+      R := A.SliceRight;
+      B := A.SliceBottom;
+      if (A.DesignW > 0) and (A.OrigW > 0) then
+        Scale := A.DesignW / A.OrigW
+      else
+        Scale := 1.0;
+    end
+    else
+    begin
+      L := 0; T := 0; R := 0; B := 0;
+      Scale := 1.0;
+    end;
+    ngl_set_part_image(FHandle, ButtonStatePart(AState), A.TextureId,
+      L, T, R, B, Scale);
   end
   else
-    FImage.Visible := False;
-  FLabel.Caption := FCaption;
-  FLabel.FontName := FFontName;
-  FLabel.FontSize := FFontSize;
-  FLabel.FontColor := FFontColor;
-  FLabel.Bold := FBold;
+    ngl_set_part_image(FHandle, ButtonStatePart(AState), -1, 0, 0, 0, 0, 1.0);
 end;
 
 procedure TNgButton.LoadAsset(AState: TNgButtonState; const AFileName: string);
 var
   Id: Integer;
 begin
-  FAssets[AState].FileName := AFileName;
   if (AFileName = '') or (not FileExists(AFileName)) then
   begin
     FAssets[AState].HasAsset := False;
@@ -1296,7 +1804,7 @@ begin
     FAssets[AState].TextureId := Id;
     FAssets[AState].HasAsset := Id >= 0;
   end;
-  UpdateVisual;
+  ApplyAsset(AState);
 end;
 
 procedure TNgButton.ConfigureAsset(AState: TNgButtonState; ANine: Boolean;
@@ -1311,75 +1819,65 @@ begin
   FAssets[AState].DesignH := ADesignH;
   FAssets[AState].OrigW := AOrigW;
   FAssets[AState].OrigH := AOrigH;
-  UpdateVisual;
+  ApplyAsset(AState);
 end;
 
 procedure TNgButton.SetCaption(const AValue: string);
 begin
   FCaption := AValue;
-  UpdateVisual;
+  SetNativeText(FHandle, FCaption);
+end;
+
+procedure TNgButton.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgButton.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then
+    ngl_set_border(FHandle, Ord(FBorder));
 end;
 
 procedure TNgButton.SetFontName(const AValue: string);
 begin
   FFontName := AValue;
-  UpdateVisual;
+  SetNativeFontName(FHandle, FFontName);
 end;
 
 procedure TNgButton.SetFontSize(AValue: Integer);
 begin
   FFontSize := AValue;
-  UpdateVisual;
+  if FHandle <> 0 then
+    ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
 end;
 
 procedure TNgButton.SetFontColor(AValue: TNgColor);
 begin
   FFontColor := AValue;
-  UpdateVisual;
+  if FHandle <> 0 then
+    ngl_set_font_color(FHandle, FFontColor);
 end;
 
 procedure TNgButton.SetBold(AValue: Boolean);
 begin
   FBold := AValue;
-  UpdateVisual;
+  if FHandle <> 0 then
+    ngl_set_font_style(FHandle, Ord(FBold));
 end;
 
 procedure TNgButton.SetPressed(AValue: Boolean);
 begin
-  if FPressed = AValue then
-    Exit;
-  FPressed := AValue;
-  UpdateVisual;
+  if FHandle <> 0 then
+    ngl_set_button_pressed(FHandle, Ord(AValue));
 end;
 
-procedure TNgButton.DoMouseDown;
+function TNgButton.GetPressed: Boolean;
 begin
-  inherited DoMouseDown;
-  if Enabled and (not FMouseDown) then
-  begin
-    FMouseDown := True;
-    UpdateVisual;
-  end;
-end;
-
-procedure TNgButton.DoMouseUp;
-begin
-  inherited DoMouseUp;
-  if FMouseDown then
-  begin
-    FMouseDown := False;
-    UpdateVisual;
-  end;
-end;
-
-procedure TNgButton.DoMouseLeave;
-begin
-  inherited DoMouseLeave;
-  if FMouseDown then
-  begin
-    FMouseDown := False;
-    UpdateVisual;
-  end;
+  Result := (FHandle <> 0) and (ngl_get_button_pressed(FHandle) <> 0);
 end;
 
 { ---------- TNgTimer ---------- }
@@ -1592,7 +2090,14 @@ begin
         begin
           C := ControlByHandle(Ev.Node);
           if C <> nil then
-            C.DoChange;
+            C.DoValueChange(Ev.Button);
+        end;
+      NGL_EVT_SCROLL:
+        begin
+          C := ControlByHandle(Ev.Node);
+          if C <> nil then
+            C.DoScroll(Ev.X, Ev.Y, ngl_get_scroll_max_x(C.Handle),
+              ngl_get_scroll_max_y(C.Handle));
         end;
       NGL_EVT_MOUSE_BUTTON:
         begin

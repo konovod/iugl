@@ -173,6 +173,7 @@ procedure ngl_set_image(node: TnglNode; image_id: LongWord); cdecl; external NGL
 procedure ngl_set_margin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_childmargin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_value(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_button_pressed(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_checked(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_index(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_lines_count(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
@@ -181,6 +182,7 @@ procedure ngl_set_all_lines(node: TnglNode; value: PAnsiChar); cdecl; external N
 procedure ngl_set_vertical(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_flow_scrollable(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 function ngl_get_value(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_get_button_pressed(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_index(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_checked(node: TnglNode): Int32; cdecl; external NGL_LIB;
 

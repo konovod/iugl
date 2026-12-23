@@ -14,8 +14,12 @@ type
     OutPath: string;
     Ticks: Integer;
     Clicked: Boolean;
+    ButtonPressedAfterClick: Boolean;
+    Button: TNgButton;
     procedure OnTick(Sender: TObject);
     procedure OnButtonClick(Sender: TObject);
+    procedure OnValueChange(Sender: TObject; AValue: Integer);
+    procedure OnScroll(Sender: TObject; AX, AY, AMaxX, AMaxY: Integer);
     procedure Run;
   end;
 
@@ -38,15 +42,32 @@ end;
 procedure TSmoke.OnButtonClick(Sender: TObject);
 begin
   Clicked := True;
+  ButtonPressedAfterClick := Button.Pressed;
   Title.Caption := 'clicked';
+end;
+
+procedure TSmoke.OnValueChange(Sender: TObject; AValue: Integer);
+begin
+end;
+
+procedure TSmoke.OnScroll(Sender: TObject; AX, AY, AMaxX, AMaxY: Integer);
+begin
 end;
 
 procedure TSmoke.Run;
 var
   Panel: TNgPanel;
   Input: TNgEdit;
-  Button: TNgButton;
   Shape: TNgShape;
+  CheckBox: TNgCheckBox;
+  ListBox: TNgListBox;
+  Slider: TNgSlider;
+  Progress: TNgProgressBar;
+  Scroll: TNgScroll;
+  Flow: TNgFlow;
+  Item: TNgPanel;
+  I: Integer;
+  ImageId: Integer;
   Timer: TNgTimer;
 begin
   OutPath := ParamStr(1);
@@ -85,6 +106,58 @@ begin
       Button.Color := NgColor('#3A63B0FF');
       Button.LoadAsset(bsNormal, NgAssetPath('test.png'));
       Button.ConfigureAsset(bsNormal, False, 0, 0, 0, 0, 64, 64, 64, 64);
+      Button.Pressed := True;
+      if not Button.Pressed then
+        Halt(6);
+      CheckBox := TNgCheckBox.Create(Panel);
+      CheckBox.SetBounds(360, 135, 180, 28);
+      CheckBox.Caption := 'Flag';
+      CheckBox.Checked := True;
+      CheckBox.OnChange := @OnValueChange;
+      if not CheckBox.Checked then
+        Halt(7);
+      ImageId := App.LoadTexture(NgAssetPath('test.png'));
+      if (ImageId < 0) or
+         (not CheckBox.LoadSkinImage(NGL_CHECKBOX_PART_CHECK, NgAssetPath('test.png'))) or
+         (CheckBox.SkinImageId(NGL_CHECKBOX_PART_CHECK) <> ImageId) then
+        Halt(8);
+      CheckBox.ClearSkinImage(NGL_CHECKBOX_PART_CHECK);
+      if CheckBox.SkinImageId(NGL_CHECKBOX_PART_CHECK) <> -1 then
+        Halt(9);
+      ListBox := TNgListBox.Create(Panel);
+      ListBox.SetBounds(40, 245, 220, 90);
+      ListBox.Items := 'one' + #10 + 'two' + #10 + 'three';
+      ListBox.Index := 1;
+      ListBox.OnChange := @OnValueChange;
+      if ListBox.Index <> 1 then
+        Halt(10);
+      Slider := TNgSlider.Create(Panel);
+      Slider.SetBounds(290, 245, 260, 32);
+      Slider.Value := 150;
+      Slider.OnChange := @OnValueChange;
+      if Slider.Value <> 100 then
+        Halt(11);
+      Progress := TNgProgressBar.Create(Panel);
+      Progress.SetBounds(290, 290, 260, 24);
+      Progress.Value := 40;
+      if Progress.Value <> 40 then
+        Halt(12);
+      Scroll := TNgScroll.Create(Panel);
+      Scroll.SetBounds(40, 355, 480, 70);
+      Scroll.OnScroll := @OnScroll;
+      Flow := TNgFlow.Create(Scroll);
+      Flow.Width := 460;
+      Flow.Autowrap := True;
+      for I := 1 to 10 do
+      begin
+        Item := TNgPanel.Create(Flow);
+        Item.SetBounds(0, 0, 200, 25);
+      end;
+      if (Flow.Height <> 125) or (Scroll.ScrollMaxY <> 55) then
+        Halt(13);
+      Scroll.ScrollTo(0, 100);
+      if Scroll.ScrollY <> 55 then
+        Halt(14);
       Shape := TNgShape.Create(Panel, 'ellipse');
       Shape.SetBounds(40, 150, 80, 80);
       Shape.FillColor := NgColor('#4C8DFFFF');
@@ -94,7 +167,7 @@ begin
       Timer.Enabled := True;
       App.Run(Form);
       Timer.Free;
-      if (not Clicked) or (Ticks = 0) then
+      if (not Clicked) or (Ticks = 0) or (not ButtonPressedAfterClick) then
         Halt(4);
     finally
       Form.Free;

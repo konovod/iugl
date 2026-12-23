@@ -67,8 +67,9 @@ GUI.run(HelloForm.new(text: "hello", width: 640, height: 480))
 16 px и пересчитывает ширину/высоту при изменении `text` и шрифта; `Panel` и контейнеры при
 создании получают размер родителя. Явные `width`/`height` (включая `0`) фиксируют ось и
 отключают для неё умолчание. `font_height` остаётся совместимым alias для `font_size`.
-Прокрутка есть у `Scroll` и `Flow`; `Panel` не прокручивается. Новые контролы и
-кастомизация вида PNG-ассетами описаны в [`docs/controls.md`](docs/controls.md).
+Прокрутка есть только у `Scroll`; `Panel` не прокручивается, а `Flow` меняет
+размер по содержимому и для прокрутки помещается внутрь `Scroll`. Новые контролы
+и кастомизация вида PNG-ассетами описаны в [`docs/controls.md`](docs/controls.md).
 
 ## Использование из Pascal
 
@@ -86,7 +87,7 @@ uses SysUtils, nonogl_ui;
 - [`docs/native-api.md`](docs/native-api.md) — C ABI и экспорты.
 - [`docs/reactive-model.md`](docs/reactive-model.md) — декларативный `on_render`, ключи, `invalidate`.
 - [`docs/controls.md`](docs/controls.md) — `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`, `ProgressBar` и PNG-скины.
-- [`docs/scroll.md`](docs/scroll.md) — прокрутка `Scroll` и `Flow`.
+- [`docs/scroll.md`](docs/scroll.md) — прокрутка `Scroll` и размещение `Flow` внутри неё.
 - [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) — Pascal-обёртка.
 - [`docs/build.md`](docs/build.md) — сборка и проверки.
 - [`docs/linux.md`](docs/linux.md) — Linux-бэкенд: зависимости, SDL2/GTK3/FreeType и ограничения.

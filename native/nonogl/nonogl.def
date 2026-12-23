@@ -48,6 +48,7 @@ ngl_set_font_mode
 ngl_measure_text
 ngl_load_images
 ngl_get_checked
+ngl_get_button_pressed
 ngl_get_index
 ngl_get_value
 ngl_set_vert_scroll
@@ -59,6 +60,7 @@ ngl_set_line
 ngl_set_lines_count
 ngl_set_index
 ngl_set_checked
+ngl_set_button_pressed
 ngl_set_value
 ngl_set_childmargin
 ngl_set_margin

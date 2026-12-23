@@ -12,10 +12,13 @@ class ControlsForm < GUI::Form
         slider(value: 65, x: 300, y: 40, width: 220, height: 32)
         progressbar(value: 40, x: 300, y: 100, width: 220, height: 24)
 
-        flow(x: 30, y: 300, width: 400, height: 120, border: true, scrollable: true) do
-          panel(width: 150, height: 80, color: 0xE06C75FF_u32)
-          panel(width: 150, height: 80, color: 0x98C379FF_u32)
-          panel(width: 150, height: 80, color: 0xE5C07BFF_u32)
+        scroll(x: 30, y: 300, width: 400, height: 120, border: true) do
+          flow(border: true) do
+            panel(width: 150, height: 80, color: 0xE06C75FF_u32)
+            panel(width: 150, height: 80, color: 0x98C379FF_u32)
+            panel(width: 150, height: 80, color: 0xE5C07BFF_u32)
+            panel(width: 150, height: 80, color: 0x61AFEFFF_u32)
+          end
         end
 
         scroll(x: 480, y: 300, width: 300, height: 160, border: true) do

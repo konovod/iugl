@@ -117,55 +117,13 @@ module GUI
     end
   {% end %}
 
-  module ScrollApi
-    def scroll_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
-    end
-
-    def scroll_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
-    end
-
-    def scroll_max_x : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
-    end
-
-    def scroll_max_y : Int32
-      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
-    end
-
-    def scroll_to(x : Int32, y : Int32)
-      return if handle == 0
-      NONOGL.set_scroll_pos(handle, x, y)
-    end
-
-    def scroll_content_size=(size : Tuple(Int32, Int32))
-      return if handle == 0
-      NONOGL.set_scroll_content_size(handle, size[0], size[1])
-    end
-
-    def scroll_interactive=(value : Bool)
-      NONOGL.set_scroll_interactive(handle, value) if handle != 0
-    end
-
-    # axis: 0 vertical, 1 horizontal; part: 0 track, 1 thumb, 2 hover, 3 active, 4 corner.
-    def set_scrollbar_image(axis : Int32, part : Int32, image_id : Int32,
-                            l : Int32 = 0, t : Int32 = 0, r : Int32 = 0, b : Int32 = 0,
-                            scale : Float32 = 1.0_f32)
-      NONOGL.set_scrollbar_image(handle, axis, part, image_id, l, t, r, b, scale) if handle != 0
-    end
-  end
-
   class Flow < Component
     include FillParentDefaults
     include Skinnable
     include FlowSkin
-    include ScrollApi
 
     gui_property vertical : Bool = false
-    gui_property scrollable : Bool = false, internal: flow_scrollable
     gui_property autowrap : Bool = false
-    gui_property scrollbar_width : Int32 = 12, active: true
     gui_property border : Bool = false
 
     # :nodoc:
@@ -236,6 +194,7 @@ module GUI
     default_gui_property text
     gui_property color : UInt32 = 0x2C332F
     gui_property border : Bool = true
+    gui_property pressed : Bool = false, active: true, internal: button_pressed
 
     protected def default_width : Int32
       parent_width_or(DEFAULT_FIELD_WIDTH)

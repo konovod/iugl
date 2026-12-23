@@ -66,4 +66,19 @@ describe "scroll widget" do
     NONOGL.get_scroll_max_x(p.handle).should eq(0)
     NONOGL.get_scroll_max_y(p.handle).should eq(0)
   end
+
+  it "scrolls an auto-sized Flow inside Scroll" do
+    form = ScrollSpecForm.new
+    form.boot
+    host = form.host.not_nil!
+    flow = GUI::Flow.new(host, x: 0, y: 0, width: 180, autowrap: true)
+    20.times { GUI::Panel.new(flow, width: 80, height: 20) }
+    GUI.apply_updates
+    NONOGL.get_w(flow.handle).should eq(160)
+    NONOGL.get_h(flow.handle).should eq(200)
+    host.scroll_max_x.should eq(0)
+    host.scroll_max_y.should eq(50)
+    NONOGL.get_scroll_max_x(flow.handle).should eq(0)
+    NONOGL.get_scroll_max_y(flow.handle).should eq(0)
+  end
 end

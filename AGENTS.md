@@ -15,7 +15,7 @@
 | [`docs/native-api.md`](docs/native-api.md) | Публичный C ABI, экспорты, расширения, ограничения. |
 | [`docs/reactive-model.md`](docs/reactive-model.md) | Декларативные области `on_render`, ключи, `invalidate`, динамические свойства. |
 | [`docs/controls.md`](docs/controls.md) | Контролы `Button`/`CheckBox`/`ListBox`/`Flow`/`Slider`/`ProgressBar`, прокрутка `Scroll` и PNG-скины. |
-| [`docs/scroll.md`](docs/scroll.md) | Прокрутка `Scroll` и `Flow`: поведение, C ABI, Crystal DSL, ассеты. |
+| [`docs/scroll.md`](docs/scroll.md) | Прокрутка `Scroll`, размещение `Flow` внутри неё, C ABI, Crystal DSL, ассеты. |
 | [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) | Pascal-обёртка `nonogl.dll`: классы, события, проверка. |
 | [`docs/build.md`](docs/build.md) | Окружение, сборка, проверки, артефакты и соседние потребители. |
 | [`docs/linux.md`](docs/linux.md) | Linux-бэкенд: SDL2/GTK3/FreeType, сборка, ввод и ограничения. |

@@ -70,7 +70,7 @@ describe "new controls" do
     bar.height.should eq(24)
   end
 
-  it "lays out Flow children horizontally, vertically, with autowrap and scrolling" do
+  it "lays out Flow children and sizes the Flow from its content" do
     form = controls_form
     host = form.host.not_nil!
 
@@ -83,12 +83,14 @@ describe "new controls" do
     {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
      NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
      NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 160, 0})
+    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({240, 40})
 
     flow.autowrap = true
     GUI.apply_updates
     {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
      NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
      NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 80, 0, 0, 40})
+    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({160, 60})
 
     flow.vertical = true
     flow.autowrap = false
@@ -96,10 +98,11 @@ describe "new controls" do
     {NONOGL.get_x(a.handle), NONOGL.get_y(a.handle),
      NONOGL.get_x(b.handle), NONOGL.get_y(b.handle),
      NONOGL.get_x(c.handle), NONOGL.get_y(c.handle)}.should eq({0, 0, 0, 20, 0, 60})
+    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({80, 80})
 
     flow.autowrap = true
     GUI.apply_updates
-    # Height is 100: a (20) + b (40) + c (20) = 80, no wrap yet.
+    # Height limit is 100: a (20) + b (40) + c (20) = 80, no wrap yet.
     NONOGL.get_y(c.handle).should eq(60)
 
     d = GUI::Panel.new(flow, width: 30, height: 30)
@@ -107,17 +110,12 @@ describe "new controls" do
     # d does not fit into the first column (80 + 30 > 100), so it starts column 2.
     NONOGL.get_x(d.handle).should eq(80)
     NONOGL.get_y(d.handle).should eq(0)
-
-    long = GUI::Flow.new(host, width: 200, height: 100, scrollable: true)
-    child = GUI::Panel.new(long, width: 500, height: 50)
+    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({110, 80})
+    a.visible = false
     GUI.apply_updates
-    NONOGL.get_scroll_max_x(long.handle).should eq(300)
-    NONOGL.get_scroll_max_y(long.handle).should eq(0)
-    NONOGL.get_x(child.handle).should eq(0)
-
-    long.scrollable = false
-    GUI.apply_updates
-    NONOGL.get_scroll_max_x(long.handle).should eq(0)
+    {NONOGL.get_w(flow.handle), NONOGL.get_h(flow.handle)}.should eq({80, 90})
+    NONOGL.get_scroll_max_x(flow.handle).should eq(0)
+    NONOGL.get_scroll_max_y(flow.handle).should eq(0)
   end
 
   it "exposes skin image slots with symbols, clearing and validation" do
@@ -143,10 +141,9 @@ describe "new controls" do
     list.set_skin_image(:row_selected, img)
     list.skin_image_id(:row_selected).should eq(7)
 
-    flow = GUI::Flow.new(host, width: 100, height: 100, scrollable: true)
+    flow = GUI::Flow.new(host, width: 100, height: 100)
     flow.set_skin_image(:background, img)
     flow.skin_image_id(:background).should eq(7)
-    flow.set_scrollbar_image(0, 1, 7, 0, 0, 0, 0, 1.0_f32)
 
     slider = GUI::Slider.new(host)
     slider.set_skin_image(:track_v, img)
@@ -157,6 +154,14 @@ describe "new controls" do
     bar = GUI::ProgressBar.new(host)
     bar.set_skin_image(:fill_v, img)
     bar.skin_image_id(:fill_v).should eq(7)
+
+    button.pressed = true
+    GUI.apply_updates
+    NONOGL.get_button_pressed(button.handle).should be_true
+    button.pressed.should be_true
+    button.pressed = false
+    GUI.apply_updates
+    NONOGL.get_button_pressed(button.handle).should be_false
   end
 
   it "keeps keyed declarative controls and reflows Flow without invalidating" do

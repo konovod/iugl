@@ -174,6 +174,7 @@ procedure ngl_set_margin(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_childmargin(node: TNodeHandle; value: Int32); cdecl;
 
 procedure ngl_set_value(node: TNodeHandle; value: Int32); cdecl;
+procedure ngl_set_button_pressed(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_checked(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_index(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_lines_count(node: TNodeHandle; value: Int32); cdecl;
@@ -184,6 +185,7 @@ procedure ngl_set_flow_scrollable(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_horiz_scroll(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_vert_scroll(node: TNodeHandle; value: Boolean); cdecl;
 function ngl_get_value(node: TNodeHandle): Int32; cdecl;
+function ngl_get_button_pressed(node: TNodeHandle): Int32; cdecl;
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
 
@@ -275,9 +277,10 @@ type
     ScrollInteractive, ScrollDirty: Boolean;
     ScrollStyleV, ScrollStyleH: array[0..3] of TScrollPart;
     ScrollCorner: TScrollPart;
-    Checked: Boolean;
+    Checked, ButtonPressed: Boolean;
     Value: Integer;
-    Vertical, FlowScrollable, FlowAutowrap: Boolean;
+    Vertical, FlowAutowrap: Boolean;
+    FlowLimitW, FlowLimitH: Integer;
     Index, ItemHeight: Integer;
     Lines: TStringList;
     Skin: array of TImageSlice;
@@ -353,10 +356,12 @@ begin
   ViewOffX := 0;
   ViewOffY := 0;
   Checked := False;
+  ButtonPressed := False;
   Value := 50;
   Vertical := False;
-  FlowScrollable := False;
   FlowAutowrap := False;
+  FlowLimitW := 0;
+  FlowLimitH := 0;
   Index := -1;
   ItemHeight := 0;
   Lines := nil;
@@ -445,22 +450,26 @@ end;
 
 function IsScrollNode(N: TNode): Boolean; inline;
 begin
-  Result := (N <> nil) and ((N.Kind = nkScroll) or (N.Kind = nkFlow));
+  Result := (N <> nil) and (N.Kind = nkScroll);
 end;
 
 procedure LayoutFlow(N: TNode);
 var
-  i, curX, curY, lineH, colW: Integer;
+  i, curX, curY, lineH, colW, desiredW, desiredH, limit: Integer;
   c: TNode;
 begin
-  curX := 0; curY := 0; lineH := 0; colW := 0;
-  for i := 0 to N.Children.Count - 1 do
+  desiredW := 0;
+  desiredH := 0;
+  if not N.Vertical then
   begin
-    c := TNode(N.Children[i]);
-    if not c.Visible then Continue;
-    if not N.Vertical then
+    curX := 0; curY := 0; lineH := 0;
+    limit := N.FlowLimitW;
+    for i := 0 to N.Children.Count - 1 do
     begin
-      if N.FlowAutowrap and (curX > 0) and (curX + c.W > N.W) then
+      c := TNode(N.Children[i]);
+      if not c.Visible then Continue;
+      if N.FlowAutowrap and (limit > 0) and (curX > 0) and
+         (curX + c.W > limit) then
       begin
         curX := 0;
         Inc(curY, lineH);
@@ -469,11 +478,21 @@ begin
       c.X := curX;
       c.Y := curY;
       Inc(curX, c.W);
+      if curX > desiredW then desiredW := curX;
       if c.H > lineH then lineH := c.H;
-    end
-    else
+    end;
+    desiredH := curY + lineH;
+  end
+  else
+  begin
+    curX := 0; curY := 0; colW := 0;
+    limit := N.FlowLimitH;
+    for i := 0 to N.Children.Count - 1 do
     begin
-      if N.FlowAutowrap and (curY > 0) and (curY + c.H > N.H) then
+      c := TNode(N.Children[i]);
+      if not c.Visible then Continue;
+      if N.FlowAutowrap and (limit > 0) and (curY > 0) and
+         (curY + c.H > limit) then
       begin
         curY := 0;
         Inc(curX, colW);
@@ -482,9 +501,13 @@ begin
       c.X := curX;
       c.Y := curY;
       Inc(curY, c.H);
+      if curY > desiredH then desiredH := curY;
       if c.W > colW then colW := c.W;
     end;
+    desiredW := curX + colW;
   end;
+  N.W := desiredW;
+  N.H := desiredH;
 end;
 
 procedure LayoutTree(N: TNode);
@@ -1899,7 +1922,7 @@ begin
   if not N.Enabled then
     drawn := DrawNodePartList(N, [NGL_BUTTON_PART_DISABLED,
       NGL_BUTTON_PART_NORMAL], AX, AY, N.W, N.H)
-  else if PressedNode = N then
+  else if (PressedNode = N) or N.ButtonPressed then
     drawn := DrawNodePartList(N, [NGL_BUTTON_PART_PRESSED,
       NGL_BUTTON_PART_HOVER, NGL_BUTTON_PART_NORMAL], AX, AY, N.W, N.H)
   else if HoveredNode = N then
@@ -2777,10 +2800,10 @@ procedure ngl_set_y(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.Y := value; end;
 
 procedure ngl_set_w(node: TNodeHandle; value: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.W := Max(1, value) else n.W := Max(0, value); LayoutDirty := True; end; end;
+var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.W := Max(1, value) else n.W := Max(0, value); if n.Kind = nkFlow then n.FlowLimitW := n.W; LayoutDirty := True; end; end;
 
 procedure ngl_set_h(node: TNodeHandle; value: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.H := Max(1, value) else n.H := Max(0, value); LayoutDirty := True; end; end;
+var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.H := Max(1, value) else n.H := Max(0, value); if n.Kind = nkFlow then n.FlowLimitH := n.H; LayoutDirty := True; end; end;
 
 function ngl_get_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.X else Result := 0; end;
@@ -2789,10 +2812,10 @@ function ngl_get_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.Y else Result := 0; end;
 
 function ngl_get_w(node: TNodeHandle): Int32; cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then Result := n.W else Result := 0; end;
+var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.W else Result := 0; end;
 
 function ngl_get_h(node: TNodeHandle): Int32; cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then Result := n.H else Result := 0; end;
+var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.H else Result := 0; end;
 
 procedure ngl_set_visible(node: TNodeHandle; value: Boolean); cdecl;
 var
@@ -3021,6 +3044,14 @@ begin
     n.Value := ClampInt(value, 0, 100);
 end;
 
+procedure ngl_set_button_pressed(node: TNodeHandle; value: Int32); cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkButton) then
+    n.ButtonPressed := value <> 0;
+end;
+
 procedure ngl_set_checked(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
@@ -3114,24 +3145,9 @@ begin
 end;
 
 procedure ngl_set_flow_scrollable(node: TNodeHandle; value: Boolean); cdecl;
-var n: TNode;
 begin
-  n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkFlow) then Exit;
-  n.FlowScrollable := value;
-  if value then
-  begin
-    n.ScrollVMode := NGL_SCROLL_AUTO;
-    n.ScrollHMode := NGL_SCROLL_AUTO;
-  end
-  else
-  begin
-    n.ScrollVMode := NGL_SCROLL_OFF;
-    n.ScrollHMode := NGL_SCROLL_OFF;
-    n.ScrollX := 0;
-    n.ScrollY := 0;
-  end;
-  LayoutDirty := True;
+  { Legacy ABI no-op: only Scroll can own a viewport now. }
+  if (node = 0) and value then ;
 end;
 
 procedure ngl_set_horiz_scroll(node: TNodeHandle; value: Boolean); cdecl;
@@ -3160,6 +3176,13 @@ begin
     Result := n.Value
   else
     Result := 0;
+end;
+
+function ngl_get_button_pressed(node: TNodeHandle): Int32; cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkButton) and n.ButtonPressed then Result := 1 else Result := 0;
 end;
 
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
@@ -3460,14 +3483,14 @@ procedure ngl_set_scroll_pos(node: TNodeHandle; x, y: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then ScrollSet(n, x, y, False);
+  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ScrollSet(n, x, y, False); end;
 end;
 
 function ngl_get_scroll_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollX; end
+  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ClampScroll(n); Result := n.ScrollX; end
   else Result := 0;
 end;
 
@@ -3475,13 +3498,14 @@ function ngl_get_scroll_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollY; end
+  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ClampScroll(n); Result := n.ScrollY; end
   else Result := 0;
 end;
 
 function ngl_get_scroll_max_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
+  EnsureLayouts;
   n := FindNode(node);
   if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_HORIZONTAL)
   else Result := 0;
@@ -3490,6 +3514,7 @@ end;
 function ngl_get_scroll_max_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
+  EnsureLayouts;
   n := FindNode(node);
   if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_VERTICAL)
   else Result := 0;
@@ -3503,6 +3528,7 @@ begin
   n := FindNode(node);
   c := FindNode(child);
   if (n = nil) or (c = nil) or (not IsScrollNode(n)) then Exit;
+  EnsureLayouts;
   q := c;
   while (q <> nil) and (q <> n) do q := q.Parent;
   if q = nil then Exit;

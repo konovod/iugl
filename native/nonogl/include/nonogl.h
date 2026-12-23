@@ -201,6 +201,7 @@ NGL_API void ngl_set_margin(ngl_node node, int32_t value);
 NGL_API void ngl_set_childmargin(ngl_node node, int32_t value);
 
 NGL_API void ngl_set_value(ngl_node node, int32_t value);
+NGL_API void ngl_set_button_pressed(ngl_node node, int32_t value);
 NGL_API void ngl_set_checked(ngl_node node, int value);
 NGL_API void ngl_set_index(ngl_node node, int32_t value);
 NGL_API void ngl_set_lines_count(ngl_node node, int32_t value);
@@ -211,6 +212,7 @@ NGL_API void ngl_set_flow_scrollable(ngl_node node, int value);
 NGL_API void ngl_set_horiz_scroll(ngl_node node, int value);
 NGL_API void ngl_set_vert_scroll(ngl_node node, int value);
 NGL_API int32_t ngl_get_value(ngl_node node);
+NGL_API int32_t ngl_get_button_pressed(ngl_node node);
 NGL_API int32_t ngl_get_index(ngl_node node);
 NGL_API int32_t ngl_get_checked(ngl_node node);
 
@@ -239,9 +241,9 @@ NGL_API int32_t ngl_node_valid(ngl_node node);
 NGL_API int32_t ngl_wait_process(int32_t timeout_ms);
 NGL_API void ngl_request_render(void);
 
-/* Scrollable containers: nkScroll and scrollable nkFlow only. Content
- * coordinates stay unchanged; the offset is applied by the viewport.
- * Event NGL_EVT_SCROLL carries x/y = offsets and delta/key = maximum offsets. */
+/* Scrollable containers: nkScroll only. Content coordinates stay unchanged;
+ * the offset is applied by the viewport. ngl_set_flow_scrollable is a legacy
+ * no-op. Event NGL_EVT_SCROLL carries x/y = offsets and delta/key = maxima. */
 NGL_API void ngl_set_scroll_mode(ngl_node node, int32_t axis, int32_t mode);
 NGL_API int32_t ngl_get_scroll_mode(ngl_node node, int32_t axis);
 NGL_API void ngl_set_scrollbar_width(ngl_node node, int32_t value);

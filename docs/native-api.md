@@ -24,6 +24,7 @@ ngl_create_slider / ngl_create_progressbar / ngl_create_scroll
 ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
+ngl_set_button_pressed / ngl_get_button_pressed
 ngl_set_parent / ngl_move_node / ngl_raise / ngl_destroy
 ngl_load_images / ngl_measure_text / ngl_set_font_mode / ngl_set_caret_enabled
 ngl_poll_event / ngl_capture_png / ngl_paint_count / ngl_pending_events
@@ -110,12 +111,16 @@ DLL. Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
 `ProgressBar`, `Scroll`; не реализованы `Memo`, `ComboBox`, `Pages`,
 `GLPanel` (оставлены no-op экспорты, чтобы старый DSL компилировался).
 
-Прокручиваются только `Scroll` (`ngl_create_scroll`) и `Flow`
-(`scrollable`): режим, ширина, размер контента, позиция, `scroll_into_view` и
-ассеты полос задаются `ngl_*scroll*` (см. [`scroll.md`](scroll.md)). `Panel`
-прокрутку не поддерживает. Событие `NGL_EVT_SCROLL = 10`. `Change` новых
-контролов несёт значение в `button` события (`CheckBox` — 0/1, `ListBox` —
-индекс, `Slider` — 0..100).
+Прокручивается только `Scroll` (`ngl_create_scroll`): режим, ширина, размер
+контента, позиция, `scroll_into_view` и ассеты полос задаются `ngl_*scroll*`
+(см. [`scroll.md`](scroll.md)). `Panel` и `Flow` прокрутку не поддерживают;
+`ngl_set_flow_scrollable` оставлен no-op для совместимости старых клиентов.
+`Flow` сам вычисляет размер по видимым детям; при `autowrap` явно заданная
+ширина (горизонтальный поток) или высота (вертикальный) служит ограничением
+переноса. Событие `NGL_EVT_SCROLL = 10`. `Change` новых контролов несёт
+значение в `button` события (`CheckBox` — 0/1, `ListBox` — индекс, `Slider` —
+0..100). `ngl_set_button_pressed` задаёт программное pressed-состояние кнопки
+(независимо от мыши и без события), `ngl_get_button_pressed` читает его.
 
 Скины новых контролов задаются `ngl_set_part_image(node, part, image_id,
 l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера частей и цепочки
@@ -153,6 +158,8 @@ Fontconfig и OpenGL 3.3; подробнее — [`linux.md`](linux.md). Под�
 
 - Одно окно на процесс; многомонийность и многоконность не реализованы.
 - Нет layout-менеджеров, кроме `Flow`; у остальных координаты абсолютные.
+  Размер `Flow` определяется содержимым, явные размеры работают как ограничения
+  переноса, а не как фиксированная рамка.
 - Текст однострочный, без переноса; кернинг не применяется (ширины строк
   отличаются от FMX на 1–2 %). Глифы растеризуются GDI в целых позициях.
 - `Edit`: нет IME, выделения мышью и Ctrl+C/V; для пароля из ТЗ достаточно.

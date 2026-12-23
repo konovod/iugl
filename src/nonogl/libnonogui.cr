@@ -264,6 +264,7 @@ lib NONOGL
   fun bring_to_front = ngl_raise(c : MyComponent)
 
   fun set_value = ngl_set_value(c : MyComponent, value : Int32)
+  fun set_button_pressed = ngl_set_button_pressed(c : MyComponent, value : Bool)
   fun set_checked = ngl_set_checked(c : MyComponent, value : Bool)
   fun set_index = ngl_set_index(c : MyComponent, value : Int32)
   fun set_lines_count = ngl_set_lines_count(c : MyComponent, value : Int32)
@@ -305,6 +306,7 @@ lib NONOGL
   fun set_caret_enabled = ngl_set_caret_enabled(value : Bool)
 
   fun get_value = ngl_get_value(c : MyComponent) : Int32
+  fun get_button_pressed = ngl_get_button_pressed(c : MyComponent) : Bool
   fun get_index = ngl_get_index(c : MyComponent) : Int32
   fun get_checked = ngl_get_checked(c : MyComponent) : Bool
 

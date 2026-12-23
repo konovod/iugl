@@ -61,8 +61,12 @@ end.
   `OnMouseUp`, `Tag`, `Invalidate` (no-op: nonogl перерисовывает кадр целиком).
   Владеет дочерними объектами и освобождает их вместе с собой.
 - `TNgPanel` — панель-контейнер: `Color` (`#RRGGBBAA`), `Border`,
-  `ClipChildren`. Свойства прокрутки `TNgPanel` теперь не действуют: прокрутка
-  есть только у `Scroll`/`Flow` (см. ниже).
+  `ClipChildren`. Прокрутка у `TNgPanel` не работает; для неё есть `TNgScroll`.
+- `TNgScroll` — наследник `TNgPanel` с собственной прокруткой:
+  `VerticalScroll`/`HorizontalScroll`, `ScrollbarWidth`, `ScrollTo`,
+  `EnsureVisible`, `ScrollContentWidth/Height`, `ScrollX/Y`,
+  `ScrollMaxX/Y`, `LoadScrollbarImage` и `OnScroll`. Это единственный
+  прокручиваемый контейнер.
 - `TNgForm` — корневая панель приложения; добавляет `OnKeyDown`, `OnClose`,
   `Close`. Клавиши приходят в активную форму, включая Enter/Esc и
   функциональные.
@@ -74,25 +78,37 @@ end.
   `FillColor`, `PenColor`, `PenWidth`.
 - `TNgEdit` — поле ввода: `Text`, `BackgroundColor`, шрифт, `Border`,
   `Password`, `OnChange`, `SetFocus`, `Focused`.
-- `TNgButton` — составная кнопка (панель + картинка фона + подпись):
-  `Caption`, шрифт, `Color`, `Enabled`, `Pressed`, `OnClick`. Ассеты
-  состояний задаются через `LoadAsset(bsNormal|bsPressed|bsDisabled, путь)` и
-  `ConfigureAsset(...)`; при отсутствии ассета состояния берётся обычный, при
-  отсутствии обычного — цвет фона.
+- `TNgButton` — нативный `Button`: `Caption`, `Color`, `Border`, шрифт,
+  `Pressed`, `OnClick`. `LoadAsset(bsNormal|bsHover|bsPressed|bsDisabled,
+  путь)` и `ConfigureAsset(...)` оставлены как совместимая обёртка над
+  PNG-частями. `Pressed` задаёт нажатый вид программно (например, для группы
+  кнопок); клик его не переключает, а `Enabled = False` показывает
+  disabled-состояние.
+- `TNgCheckBox` — `Caption`, `Checked`, `Color`, шрифт,
+  `OnChange(Sender, AValue)` (0/1).
+- `TNgListBox` — `Items` (строки через `#10`), `Index` (он же `ItemIndex`),
+  `Color`, `Border`, шрифт, `OnChange(Sender, AValue)` (индекс или -1).
+- `TNgSlider` — `Value` 0..100, `Vertical`, `OnChange(Sender, AValue)`.
+- `TNgProgressBar` — `Value` 0..100, `Vertical`, без событий.
+- `TNgFlow` — раскладка детей: `Vertical`, `Autowrap`, `Border`. Размер
+  вычисляется по содержимому; `Autowrap` использует явно заданный `Width`
+  (горизонтальный поток) или `Height` (вертикальный) как ограничение переноса.
+  Прокрутки у `TNgFlow` нет: для неё поток помещают внутрь `TNgScroll`.
 - `TNgTimer` — `Interval`, `Enabled`, `OnTimer`; обслуживается циклом
   приложения.
 
-Добавлены `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`, `ProgressBar`,
-`Scroll` и PNG-скины (`set_skin_image`/`ngl_set_part_image`); `Panel` больше
-не прокручивается. Новые native-контролы доступны из Pascal через сырой ABI
-(`nonogl_api.pas`: `ngl_create_button`, `ngl_create_checkbox`,
-`ngl_create_listbox`, `ngl_create_flow`, `ngl_create_slider`,
-`ngl_create_progressbar`, `ngl_create_scroll`, `ngl_set_part_image` и т.д.) и
-описаны в [`controls.md`](controls.md). OOP-классов для них в `nonogl_ui.pas`
-пока нет; существующий `TNgButton` остаётся составным, а свойства прокрутки
-`TNgPanel` (`VerticalScroll`/`HorizontalScroll`) теперь не действуют, т.к.
-прокрутка есть только у `Scroll`/`Flow`. Подробности API — в
-[`controls.md`](controls.md) и [`scroll.md`](scroll.md).
+Старый составной `TNgButton` (панель + картинка + подпись) удалён: нативный
+`Button` закрывает его сценарии, включая `Pressed` и загрузку ассетов. Код,
+который использовал `TNgButton` как `TNgPanel` или его scroll-методы, нужно
+перевести на `TNgPanel`/`TNgScroll`; `Color`, `Border`, шрифт и события
+сохранены.
+
+Свойства, которые меняет ввод (`Checked`, `Value`, `Index`, `Pressed`),
+читаются из native-состояния. Программное присваивание не генерирует
+`OnChange`. Для `TNgFlow` свойства `Width`/`Height` возвращают вычисленный
+размер.
+
+## Цвета, строки и скины
 
 Цвета — `TNgColor` (`RRGGBBAA`), функции `NgColor('#RRGGBBAA')` и
 `NGRGB(r, g, b)`; alpha сохраняется. Путь к ассету — `NgAssetPath('file.png')`
@@ -102,12 +118,31 @@ end.
 переводятся в UTF-8 (`UTF8Encode`), поэтому строки в системной кодировке
 (например, после конкатенации с `IntToStr`) отображаются корректно.
 
+Общие методы `TNgControl` для PNG-частей:
+
+```pascal
+if Button.LoadSkinImage(NGL_BUTTON_PART_PRESSED, NgAssetPath('pressed.png'),
+  6, 6, 6, 6, 1.0) then
+  Caption := IntToStr(Button.SkinImageId(NGL_BUTTON_PART_PRESSED));
+Button.ClearSkinImage(NGL_BUTTON_PART_PRESSED);
+```
+
+`LoadSkinImage` загружает текстуру через кэш приложения и задаёт 9-slice;
+`SetPartImage` принимает готовый id текстуры, `SkinImageId` читает id части,
+`ClearSkinImage` очищает её. Номера частей — константы `NGL_*_PART_*` из
+`nonogl_api.pas`; неизвестная часть игнорируется native-ядром. После
+`ngl_free_texture` старые id недействительны.
+
 ## События и hit-test
 
 Нативные события приходят по handle узла; обёртка находит контрол и вызывает
-его обработчик с `Sender = контрол`. `OnMouseEnter`/`OnMouseLeave`
-синтезируются из `MOUSE_BORDER`. Нажатие кнопки мыши обновляет визуальное
-состояние `TNgButton`, `Click` приходит только при отпускании на том же узле.
+его обработчик с `Sender = контрол`. `OnChange` у `CheckBox`, `ListBox` и
+`Slider` имеет вид `procedure(Sender: TObject; AValue: Integer) of object`.
+`OnScroll` у `TNgScroll` — `procedure(Sender: TObject; AX, AY, AMaxX,
+AMaxY: Integer) of object`; программный `ScrollTo` его не вызывает.
+`OnMouseEnter`/`OnMouseLeave` синтезируются из `MOUSE_BORDER`. Нажатие кнопки
+мыши обновляет визуальное состояние native-кнопки, `Click` приходит только при
+отпускании на том же узле.
 
 Подписи, картинки и фигуры по умолчанию «прозрачны» для мыши
 (`ClickThrough`), пока им не назначен обработчик click/мыши. Это позволяет
@@ -122,6 +157,7 @@ end.
 - Шрифт задаётся в единицах редактора (`font-size`), обёртка передаёт в
   native высоту `size + 2`, как редактор форм.
 - Текст однострочный; переносов и IME нет (ограничения nonogl).
+- Прокрутка есть только у `TNgScroll`; `TNgListBox` прокручивает строки сам.
 - Приложение не должно создавать контролы до `TNgApplication.Initialize`.
 
 ## Проверки
@@ -135,6 +171,7 @@ powershell -ExecutionPolicy Bypass -File tools\test-nonogl-pascal.ps1
 `smoke.exe --probe`: отдельный процесс проверяет, доступны ли окно и
 OpenGL 3.3, не затрагивая обёртку. При успехе скрипт кликает по кнопке в
 реальном окне и проверяет снимок `build\nonogl-pascal-smoke\smoke.png`.
+Smoke также проверяет новые контролы, `Pressed`, скины и `Flow` внутри `Scroll`.
 Недоступность графики печатается вместе с `NgLastError`; код проверки `69`
 с флагом `-SkipIfGraphicsUnavailable` даёт явный `SKIP`, а без флага и при
 любой ошибке самого smoke-теста проверка падает. CI передаёт этот флаг,

@@ -1,5 +1,18 @@
 ## 2026-12-23
 
+### Pascal OOP-обёртка новых контролов, `Pressed` и прокрутка только в `Scroll`
+
+- Pascal: добавлены `TNgCheckBox`, `TNgListBox`, `TNgSlider`,
+  `TNgProgressBar`, `TNgFlow`, `TNgScroll`; `TNgButton` переведён на нативный
+  `Button`, сохранены `Caption`, ассеты и `Pressed`. Добавлены общие PNG-скины
+  и события `OnChange`/`OnScroll` со значениями.
+- Native ABI: `ngl_set_button_pressed`/`ngl_get_button_pressed` для
+  программного pressed-состояния; `Button.pressed` в Crystal.
+- Прокрутка теперь только у `Scroll`: `Flow` больше не scroll-узел, сам
+  вычисляет размер по содержимому, а для прокрутки помещается в `Scroll`.
+  `autowrap` использует явно заданную ось как ограничение переноса.
+- Обновлены Crystal-спеки, Pascal smoke, пример и документация.
+
 ### Linux CI: зависимость Crystal от Boehm GC
 
 - В Linux-job CI добавлен `libgc-dev`: `install-crystal` не устанавливает
@@ -264,3 +277,9 @@ collect2: error: ld returned 1 exit status
 Error: execution of command failed with exit status 1: cc "${@}" -o /home/runner/.cache/crystal/crystal-run-spec.tmp  -rdynamic -L/home/runner/work/iugl/iugl/bin -lnonogl -lpcre2-8 -lm -lgc -lpthread -lpthread -ldl
 Error: Process completed with exit code 1.
 ```
+
+## 2026-12-23
+
+# давай добавим паскалевскую ООП-обертку для новых классов контролов
+
+давай добавим паскалевскую ООП-обертку для новых классов контролов
