@@ -153,6 +153,10 @@ NGL_API ngl_node ngl_create_flow(ngl_node parent);
 NGL_API ngl_node ngl_create_slider(ngl_node parent);
 NGL_API ngl_node ngl_create_progressbar(ngl_node parent);
 NGL_API ngl_node ngl_create_scroll(ngl_node parent);
+NGL_API ngl_node ngl_create_memo(ngl_node parent);
+NGL_API ngl_node ngl_create_combobox(ngl_node parent);
+NGL_API ngl_node ngl_create_pages(ngl_node parent);
+NGL_API ngl_node ngl_pages_add_page(ngl_node parent, const char* caption);
 
 NGL_API void ngl_set_x(ngl_node node, int32_t value);
 NGL_API void ngl_set_y(ngl_node node, int32_t value);
@@ -241,9 +245,10 @@ NGL_API int32_t ngl_node_valid(ngl_node node);
 NGL_API int32_t ngl_wait_process(int32_t timeout_ms);
 NGL_API void ngl_request_render(void);
 
-/* Scrollable containers: nkScroll only. Content coordinates stay unchanged;
- * the offset is applied by the viewport. ngl_set_flow_scrollable is a legacy
- * no-op. Event NGL_EVT_SCROLL carries x/y = offsets and delta/key = maxima. */
+/* Scrollable containers: nkScroll (and nkMemo for position/max getters).
+ * Content coordinates stay unchanged; the offset is applied by the viewport.
+ * ngl_set_flow_scrollable is a legacy no-op. Event NGL_EVT_SCROLL carries
+ * x/y = offsets and delta/key = maxima for nkScroll. */
 NGL_API void ngl_set_scroll_mode(ngl_node node, int32_t axis, int32_t mode);
 NGL_API int32_t ngl_get_scroll_mode(ngl_node node, int32_t axis);
 NGL_API void ngl_set_scrollbar_width(ngl_node node, int32_t value);

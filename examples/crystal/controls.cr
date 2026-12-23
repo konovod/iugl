@@ -5,7 +5,7 @@ require "nonogl"
 class ControlsForm < GUI::Form
   def gui
     on_render do
-      panel(x: 0, y: 0, width: 900, height: 600, color: 0x20252BFF_u32, border: false) do
+      panel(x: 0, y: 0, width: 1100, height: 760, color: 0x20252BFF_u32, border: false) do
         button(text: "Button", x: 30, y: 30, width: 140, height: 40)
         checkbox(text: "CheckBox", x: 30, y: 90, width: 180, height: 28)
         listbox(items: "One\nTwo\nThree", index: 1, x: 30, y: 140, width: 220, height: 120)
@@ -34,9 +34,35 @@ class ControlsForm < GUI::Form
           slider(value: 50, x: 560, y: 100, width: 180, height: 32)
             .set_skin_image(:thumb, img, 2, 2, 2, 2, 0.5_f32)
         end
+
+        memo(
+          x: 30, y: 490, width: 300, height: 180,
+          text: "Memo показывает многострочный текст.\n\n" \
+                "Длинная строка переносится по словам, когда включён autowrap. " \
+                "Колесо и полосы прокручивают содержимое.",
+          vert_scroll: true, autowrap: true,
+        )
+
+        combobox(
+          items: "Первый\nВторой\nТретий\nЧетвёртый",
+          index: 1,
+          x: 360, y: 490, width: 220, height: 32,
+        )
+
+        pages(x: 620, y: 490, width: 430, height: 220) do |pages|
+          pages.page(text: "Обзор") do |page|
+            label(text: "Выбранная вкладка показывает своё содержимое.",
+              x: 20, y: 20, width: 380, height: 24)
+            button(text: "Действие", x: 20, y: 60, width: 140, height: 36)
+          end
+          pages.page(text: "Настройки") do |page|
+            checkbox(text: "Флажок на второй странице", x: 20, y: 24, width: 260, height: 24)
+            progressbar(value: 70, x: 20, y: 70, width: 220, height: 24)
+          end
+        end
       end
     end
   end
 end
 
-GUI.run(ControlsForm.new(text: "iugl controls", width: 900, height: 600))
+GUI.run(ControlsForm.new(text: "iugl controls", width: 1100, height: 760))

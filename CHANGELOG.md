@@ -1,5 +1,15 @@
 ## 2026-12-23
 
+### Memo, ComboBox и Pages
+
+- Native и Crystal DSL: `Memo` (многострочный текст, перенос, необязательная
+  прокрутка, без редактирования), `ComboBox` (выпадающий список поверх дерева)
+  и `Pages`/`Page` (вкладки и выбранная страница).
+- ABI: `ngl_create_memo`, `ngl_create_combobox`, `ngl_create_pages`,
+  `ngl_pages_add_page`; scroll-геттеры и `ngl_set_scroll_pos` поддержаны для
+  `Memo`.
+- Pascal-обёртка: `TNgMemo`, `TNgComboBox`, `TNgPages`, `TNgPage`.
+
 ### Pascal OOP-обёртка новых контролов, `Pressed` и прокрутка только в `Scroll`
 
 - Pascal: добавлены `TNgCheckBox`, `TNgListBox`, `TNgSlider`,
@@ -342,3 +352,9 @@ Linking /home/runner/work/iugl/iugl/build/linux-input-smoke/smoke_linux
 scroll did not move: 0
 linux input smoke failed (11)
 ```
+
+## 2026-12-23
+
+# добавим недостающие контролы (`Memo`, `ComboBox`, `Pages`. GLPanel имеет мало смысла т.к. мы всё ри…
+
+добавим недостающие контролы (`Memo`, `ComboBox`, `Pages`. GLPanel имеет мало смысла т.к. мы всё рисуем на OpenGL, но может стоит сделать контрол позволяющий пользователю рисовать что-то сырыми функциями?). Управление Memo с клавиатуры пока не делаем, его задача - отображать многострочный текст (с опициональной прокруткой).

@@ -126,6 +126,10 @@ function ngl_create_flow(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_slider(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_progressbar(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_scroll(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_memo(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_combobox(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_pages(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_pages_add_page(parent: TNodeHandle; caption: PAnsiChar): TNodeHandle; cdecl;
 
 procedure ngl_set_x(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_y(node: TNodeHandle; value: Int32); cdecl;
@@ -238,7 +242,8 @@ implementation
 
 type
   TNodeKind = (nkWindow, nkPanel, nkLabel, nkPicture, nkShape, nkEdit,
-    nkButton, nkCheckBox, nkListBox, nkFlow, nkSlider, nkProgressBar, nkScroll);
+    nkButton, nkCheckBox, nkListBox, nkFlow, nkSlider, nkProgressBar, nkScroll,
+    nkMemo, nkComboBox, nkPages, nkPage);
 
   TScrollPart = record
     ImageId, L, T, R, B: Integer;
@@ -285,6 +290,11 @@ type
     Lines: TStringList;
     Skin: array of TImageSlice;
     ListScrollY: Integer;
+    MemoLines: TStringList;
+    MemoDirty: Boolean;
+    MemoContentW, MemoContentH, MemoViewW, MemoViewH: Integer;
+    MemoScrollX, MemoScrollY: Integer;
+    MemoBarV, MemoBarH: Boolean;
     constructor Create(AKind: TNodeKind);
     destructor Destroy; override;
   end;
@@ -304,6 +314,13 @@ var
   ScrollDragNode, SliderDragNode: TNode;
   HoveredListNode: TNode;
   HoveredListRow: Integer = -1;
+  OpenCombo: TNode;
+  ComboHoverRow: Integer = -1;
+  ComboScroll: Integer = 0;
+  ComboDrag: Boolean = False;
+  ComboDragGrab: Integer;
+  MemoDragNode: TNode;
+  MemoDragAxis, MemoDragGrab, MemoDragLen: Integer;
   ScrollDragAxis, ScrollDragGrab, ScrollDragLen, ScrollDragTravel: Integer;
   ScrollHoverNode: TNode;
   ScrollHoverAxis: Integer;
@@ -366,6 +383,12 @@ begin
   ItemHeight := 0;
   Lines := nil;
   ListScrollY := 0;
+  MemoLines := nil;
+  MemoDirty := True;
+  MemoContentW := 0; MemoContentH := 0;
+  MemoViewW := 0; MemoViewH := 0;
+  MemoScrollX := 0; MemoScrollY := 0;
+  MemoBarV := False; MemoBarH := False;
   SetLength(Skin, 0);
   if AKind = nkScroll then
   begin
@@ -382,9 +405,12 @@ begin
     Align := 1;
     Valign := 1;
   end;
-  if AKind in [nkPanel, nkScroll, nkButton, nkListBox] then
+  if AKind in [nkPanel, nkScroll, nkButton, nkListBox, nkMemo, nkComboBox,
+    nkPages] then
     Border := True;
   if AKind = nkFlow then
+    Transparent := True;
+  if AKind = nkPage then
     Transparent := True;
   ScrollWidth := 12;
   ScrollX := 0;
@@ -408,6 +434,8 @@ destructor TNode.Destroy;
 begin
   Lines.Free;
   Lines := nil;
+  MemoLines.Free;
+  MemoLines := nil;
   inherited Destroy;
 end;
 
@@ -510,15 +538,25 @@ begin
   N.H := desiredH;
 end;
 
+procedure LayoutMemo(N: TNode); forward;
+procedure LayoutPages(N: TNode); forward;
+procedure CloseCombo; forward;
+function PageIsActive(N: TNode): Boolean; forward;
+
+procedure LayoutTree(N: TNode); forward;
 procedure LayoutTree(N: TNode);
 var
   i: Integer;
 begin
   if N = nil then Exit;
+  if N.Kind = nkPages then
+    LayoutPages(N);
   for i := 0 to N.Children.Count - 1 do
     LayoutTree(TNode(N.Children[i]));
   if N.Kind = nkFlow then
-    LayoutFlow(N);
+    LayoutFlow(N)
+  else if N.Kind = nkMemo then
+    LayoutMemo(N);
 end;
 
 procedure EnsureLayouts;
@@ -678,6 +716,8 @@ begin
     HoveredListNode := nil;
     HoveredListRow := -1;
   end;
+  if (MemoDragNode <> nil) and IsInside(MemoDragNode, N) then MemoDragNode := nil;
+  if (OpenCombo <> nil) and IsInside(OpenCombo, N) then CloseCombo;
   for i := 0 to N.Children.Count - 1 do
   begin
     child := TNode(N.Children[i]);
@@ -990,6 +1030,7 @@ var
 begin
   Result := nil; Axis := -1;
   if (N = nil) or (not N.Visible) then Exit;
+  if (N.Kind = nkPage) and (not PageIsActive(N)) then Exit;
   nr := NodeGlobalRect(N);
   if (N.Kind = nkWindow) then
   begin
@@ -1053,6 +1094,7 @@ begin
   Result := nil;
   if (N = nil) or (not N.Visible) or (not N.Enabled) then
     Exit;
+  if (N.Kind = nkPage) and (not PageIsActive(N)) then Exit;
   if N.Kind = nkWindow then
   begin
     nr := RectMake(0, 0, WindowNode.W, WindowNode.H);
@@ -1181,6 +1223,305 @@ begin
     if (Ord(S[i]) and $C0) <> $80 then Inc(Result);
 end;
 
+function ControlFontIndex(N: TNode): Integer; inline;
+begin
+  if HeadlessMode or (not ContextReady) then
+    Result := -1
+  else
+    Result := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+end;
+
+function MeasureControlText(N: TNode; Idx: Integer; const S: string): Single;
+var
+  factor: Single;
+begin
+  if Idx >= 0 then
+    Result := TextWidth(Idx, S)
+  else
+  begin
+    if (N.FontStyle and 1) <> 0 then factor := 0.60 else factor := 0.55;
+    Result := Utf8Count(S) * Max(1, N.FontHeight) * factor;
+  end;
+end;
+
+{ ---------- Memo: многострочная раскладка и прокрутка ---------- }
+
+const
+  MEMO_PAD = 6;
+  MEMO_BAR = 12;
+
+function MemoRowHeight(N: TNode; Idx: Integer): Integer;
+begin
+  if Idx >= 0 then
+    Result := Max(Max(1, N.FontHeight) + 6, FontHeight(Idx) + 4)
+  else
+    Result := Max(1, N.FontHeight) + 6;
+  if Result < 18 then Result := 18;
+end;
+
+procedure MemoBuildLines(N: TNode; Idx, WrapW: Integer; Wrap: Boolean;
+  out ContentW: Integer);
+var
+  src: TStringList;
+  s, line, cur: string;
+  i, k: Integer;
+  w: Single;
+
+  procedure AddLine(const Value: string);
+  begin
+    N.MemoLines.Add(Value);
+  end;
+
+  procedure WrapOne(const TextLine: string);
+  var
+    p, q, brk: Integer;
+    ch, candidate, tail: string;
+  begin
+    if (not Wrap) or (WrapW <= 0) or (TextLine = '') then
+    begin
+      AddLine(TextLine);
+      Exit;
+    end;
+    cur := '';
+    brk := 0;
+    p := 1;
+    while p <= Length(TextLine) do
+    begin
+      q := p + 1;
+      while (q <= Length(TextLine)) and
+            ((Ord(TextLine[q]) and $C0) = $80) do
+        Inc(q);
+      ch := Copy(TextLine, p, q - p);
+      candidate := cur + ch;
+      if (cur <> '') and (MeasureControlText(N, Idx, candidate) > WrapW) then
+      begin
+        if brk > 0 then
+        begin
+          AddLine(TrimRight(Copy(cur, 1, brk - 1)));
+          tail := Copy(cur, brk + 1, MaxInt);
+          cur := tail;
+          brk := 0;
+          Continue;
+        end;
+        AddLine(cur);
+        cur := '';
+        brk := 0;
+        Continue;
+      end;
+      cur := candidate;
+      if ch = ' ' then brk := Length(cur);
+      p := q;
+    end;
+    AddLine(cur);
+  end;
+
+begin
+  if N.MemoLines = nil then N.MemoLines := TStringList.Create;
+  N.MemoLines.Clear;
+  src := TStringList.Create;
+  try
+    if N.Text <> '' then
+    begin
+      s := N.Text;
+      line := '';
+      for i := 1 to Length(s) do
+      begin
+        if s[i] = #10 then
+        begin
+          if (Length(line) > 0) and (line[Length(line)] = #13) then
+            Delete(line, Length(line), 1);
+          src.Add(line);
+          line := '';
+        end
+        else
+          line := line + s[i];
+      end;
+      if (Length(line) > 0) and (line[Length(line)] = #13) then
+        Delete(line, Length(line), 1);
+      src.Add(line);
+    end
+    else
+      src.Add('');
+    for k := 0 to src.Count - 1 do
+      WrapOne(src[k]);
+  finally
+    src.Free;
+  end;
+  ContentW := 0;
+  for k := 0 to N.MemoLines.Count - 1 do
+  begin
+    w := MeasureControlText(N, Idx, N.MemoLines[k]);
+    if w > ContentW then ContentW := Ceil(w);
+  end;
+end;
+
+function MemoMaxX(N: TNode): Integer; inline;
+begin
+  if (N <> nil) and (N.Kind = nkMemo) and N.MemoBarH then
+    Result := Max(0, N.MemoContentW - N.MemoViewW)
+  else
+    Result := 0;
+end;
+
+function MemoMaxY(N: TNode): Integer; inline;
+begin
+  if (N <> nil) and (N.Kind = nkMemo) and N.MemoBarV then
+    Result := Max(0, N.MemoContentH - N.MemoViewH)
+  else
+    Result := 0;
+end;
+
+procedure ClampMemoScroll(N: TNode);
+var
+  mx, my: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkMemo) then Exit;
+  mx := MemoMaxX(N);
+  my := MemoMaxY(N);
+  if N.MemoScrollX < 0 then N.MemoScrollX := 0;
+  if N.MemoScrollX > mx then N.MemoScrollX := mx;
+  if N.MemoScrollY < 0 then N.MemoScrollY := 0;
+  if N.MemoScrollY > my then N.MemoScrollY := my;
+end;
+
+procedure LayoutMemo(N: TNode);
+var
+  idx, innerW, innerH, availW, viewH, contentW, lineCount: Integer;
+  wrap: Boolean;
+begin
+  if (N = nil) or (N.Kind <> nkMemo) or (not N.MemoDirty) then Exit;
+  N.MemoDirty := False;
+  if N.MemoLines = nil then N.MemoLines := TStringList.Create;
+  idx := ControlFontIndex(N);
+  innerW := Max(0, N.W - 2 * MEMO_PAD);
+  innerH := Max(0, N.H - 2 * MEMO_PAD);
+  wrap := N.FlowAutowrap;
+  N.MemoBarV := False;
+  N.MemoBarH := False;
+  availW := innerW;
+  viewH := innerH;
+  MemoBuildLines(N, idx, availW, wrap, contentW);
+  lineCount := N.MemoLines.Count;
+  if (N.ScrollVMode = NGL_SCROLL_AUTO) and (lineCount * MemoRowHeight(N, idx) > innerH) then
+  begin
+    N.MemoBarV := True;
+    availW := Max(0, innerW - MEMO_BAR);
+    MemoBuildLines(N, idx, availW, wrap, contentW);
+    lineCount := N.MemoLines.Count;
+  end;
+  if (not wrap) and (N.ScrollHMode = NGL_SCROLL_AUTO) and (contentW > availW) then
+    N.MemoBarH := True;
+  if N.MemoBarH then
+    viewH := Max(0, innerH - MEMO_BAR);
+  if (N.ScrollVMode = NGL_SCROLL_AUTO) and (not N.MemoBarV) and
+     (lineCount * MemoRowHeight(N, idx) > viewH) then
+  begin
+    N.MemoBarV := True;
+    availW := Max(0, innerW - MEMO_BAR);
+    MemoBuildLines(N, idx, availW, wrap, contentW);
+    lineCount := N.MemoLines.Count;
+  end;
+  N.MemoViewW := availW;
+  N.MemoViewH := viewH;
+  N.MemoContentW := Max(contentW, availW);
+  N.MemoContentH := lineCount * MemoRowHeight(N, idx);
+  ClampMemoScroll(N);
+end;
+
+{ ---------- Pages ---------- }
+
+function PageOrdinal(N: TNode): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  if (N = nil) or (N.Parent = nil) then Exit;
+  for i := 0 to N.Parent.Children.Count - 1 do
+    if TNode(N.Parent.Children[i]) = N then Exit(i);
+end;
+
+function PageIsActive(N: TNode): Boolean;
+begin
+  Result := True;
+  if (N = nil) or (N.Kind <> nkPage) or (N.Parent = nil) or
+     (N.Parent.Kind <> nkPages) then Exit;
+  Result := N.Parent.Index = PageOrdinal(N);
+end;
+
+function PagesTabHeight(N: TNode): Integer;
+begin
+  Result := Max(Max(1, N.FontHeight) + 12, 28);
+end;
+
+function PagesTabWidth(N: TNode; Page: TNode; Idx: Integer): Integer;
+begin
+  Result := Ceil(MeasureControlText(N, Idx, Page.Text)) + 24;
+  if Result < 48 then Result := 48;
+  if Result > 240 then Result := 240;
+end;
+
+procedure NormalizePages(N: TNode);
+var
+  i, count, from: Integer;
+  c: TNode;
+  found: Boolean;
+begin
+  if (N = nil) or (N.Kind <> nkPages) then Exit;
+  count := N.Children.Count;
+  if count = 0 then begin N.Index := -1; Exit; end;
+  if (N.Index >= 0) and (N.Index < count) then
+  begin
+    c := TNode(N.Children[N.Index]);
+    if (c.Kind = nkPage) and c.Visible then Exit;
+  end;
+  found := False;
+  if N.Index < 0 then from := 0 else from := N.Index;
+  for i := from to count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if (c.Kind = nkPage) and c.Visible then
+    begin
+      N.Index := i;
+      found := True;
+      Break;
+    end;
+  end;
+  if not found then
+  begin
+    if from > count - 1 then from := count - 1;
+    for i := from downto 0 do
+    begin
+      c := TNode(N.Children[i]);
+      if (c.Kind = nkPage) and c.Visible then
+      begin
+        N.Index := i;
+        found := True;
+        Break;
+      end;
+    end;
+  end;
+  if not found then N.Index := -1;
+end;
+
+procedure LayoutPages(N: TNode);
+var
+  i, tabH: Integer;
+  c: TNode;
+begin
+  if (N = nil) or (N.Kind <> nkPages) then Exit;
+  NormalizePages(N);
+  tabH := PagesTabHeight(N);
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if c.Kind <> nkPage then Continue;
+    c.X := 0;
+    c.Y := tabH;
+    c.W := N.W;
+    c.H := Max(0, N.H - tabH);
+  end;
+end;
+
 function MakeBullets(Count: Integer): string;
 var
   i: Integer;
@@ -1307,6 +1648,347 @@ begin
     EmitValueChange(N, v);
 end;
 
+procedure MemoSetScroll(N: TNode; AX, AY: Integer);
+begin
+  if (N = nil) or (N.Kind <> nkMemo) then Exit;
+  N.MemoScrollX := AX;
+  N.MemoScrollY := AY;
+  ClampMemoScroll(N);
+end;
+
+procedure CloseCombo;
+begin
+  OpenCombo := nil;
+  ComboHoverRow := -1;
+  ComboScroll := 0;
+  ComboDrag := False;
+end;
+
+procedure ComboPopupRect(N: TNode; out R: TRectI);
+var
+  gx, gy, winW, winH, w, maxH, contentH, rowH, count: Integer;
+  below, above, h, y, x: Integer;
+begin
+  R := RectMake(0, 0, 0, 0);
+  if (N = nil) or (WindowNode = nil) then Exit;
+  winW := WindowNode.W;
+  winH := WindowNode.H;
+  if (winW <= 0) or (winH <= 0) then Exit;
+  GlobalTopLeft(N, gx, gy);
+  count := 0;
+  if N.Lines <> nil then count := N.Lines.Count;
+  if count <= 0 then Exit;
+  rowH := ListRowHeight(N);
+  w := Max(120, N.W);
+  if w > winW then w := winW;
+  x := ClampInt(gx, 0, Max(0, winW - w));
+  contentH := count * rowH + 2;
+  maxH := Min(contentH, 240);
+  below := winH - (gy + N.H) - 2;
+  above := gy - 2;
+  if (maxH > below) and (above > below) then
+  begin
+    h := Min(maxH, Max(above, rowH + 2));
+    y := gy - h - 2;
+  end
+  else
+  begin
+    h := Min(maxH, Max(below, rowH + 2));
+    y := gy + N.H + 2;
+  end;
+  if h > winH then h := winH;
+  if h < 1 then h := 1;
+  if y < 0 then y := 0;
+  if y + h > winH then y := Max(0, winH - h);
+  R := RectMake(x, y, x + w, y + h);
+end;
+
+function ComboMaxScroll(N: TNode): Integer;
+var
+  r: TRectI;
+  iH: Integer;
+begin
+  Result := 0;
+  if (N = nil) or (N.Lines = nil) then Exit;
+  ComboPopupRect(N, r);
+  iH := Max(0, r.B - r.T - 2);
+  Result := Max(0, N.Lines.Count * ListRowHeight(N) - iH);
+end;
+
+procedure ComboEnsureVisible(N: TNode; Row: Integer);
+var
+  r: TRectI;
+  iH, top, bottom: Integer;
+begin
+  if (N = nil) or (Row < 0) then Exit;
+  ComboPopupRect(N, r);
+  iH := Max(0, r.B - r.T - 2);
+  top := Row * ListRowHeight(N);
+  bottom := top + ListRowHeight(N);
+  if top < ComboScroll then ComboScroll := top;
+  if bottom > ComboScroll + iH then ComboScroll := bottom - iH;
+  ComboScroll := ClampInt(ComboScroll, 0, ComboMaxScroll(N));
+end;
+
+procedure ComboOpenFor(N: TNode);
+begin
+  if (N = nil) or (N.Kind <> nkComboBox) or (not N.Enabled) or
+     (N.Lines = nil) or (N.Lines.Count = 0) then Exit;
+  CloseCombo;
+  OpenCombo := N;
+  ComboHoverRow := -1;
+  ComboScroll := 0;
+  if N.Index >= 0 then ComboEnsureVisible(N, N.Index);
+end;
+
+procedure ComboSyncText(N: TNode);
+begin
+  if (N = nil) or (N.Kind <> nkComboBox) then Exit;
+  if (N.Lines <> nil) and (N.Index >= 0) and (N.Index < N.Lines.Count) then
+    N.Text := N.Lines[N.Index]
+  else
+    N.Text := '';
+end;
+
+procedure ComboSetIndex(N: TNode; Value: Integer; Notify: Boolean);
+var
+  old: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkComboBox) then Exit;
+  old := N.Index;
+  if N.Lines = nil then
+    N.Index := -1
+  else
+    N.Index := ClampInt(Value, -1, N.Lines.Count - 1);
+  ComboSyncText(N);
+  if (OpenCombo = N) and (N.Index >= 0) then
+    ComboEnsureVisible(N, N.Index);
+  if Notify and (old <> N.Index) then
+    EmitValueChange(N, N.Index);
+end;
+
+procedure ComboSetText(N: TNode; const Value: string);
+var
+  i, found: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkComboBox) then Exit;
+  found := -1;
+  if N.Lines <> nil then
+    for i := 0 to N.Lines.Count - 1 do
+      if N.Lines[i] = Value then begin found := i; Break; end;
+  ComboSetIndex(N, found, False);
+end;
+
+function ComboRowAt(N: TNode; PX, PY: Integer; out Row: Integer): Boolean;
+var
+  r: TRectI;
+  lx, ly, contentRight: Integer;
+begin
+  Result := False;
+  Row := -1;
+  if N = nil then Exit;
+  ComboPopupRect(N, r);
+  if not PointInRect(r, PX, PY) then Exit;
+  lx := PX - r.L;
+  ly := PY - r.T;
+  contentRight := r.R - r.L - 1;
+  if ComboMaxScroll(N) > 0 then Dec(contentRight, 10);
+  if (lx < 1) or (lx >= contentRight) or (ly < 1) or (ly >= r.B - r.T - 1) then Exit;
+  Row := (ly - 1 + ComboScroll) div ListRowHeight(N);
+  if (Row >= 0) and (N.Lines <> nil) and (Row < N.Lines.Count) then
+    Result := True
+  else
+    Row := -1;
+end;
+
+function ComboBarAt(N: TNode; PX, PY: Integer): Boolean;
+var
+  r: TRectI;
+  lx, ly: Integer;
+begin
+  Result := False;
+  if (N = nil) or (ComboMaxScroll(N) <= 0) then Exit;
+  ComboPopupRect(N, r);
+  if not PointInRect(r, PX, PY) then Exit;
+  lx := PX - r.L;
+  ly := PY - r.T;
+  Result := (lx >= r.R - r.L - 11) and (lx < r.R - r.L - 1) and
+    (ly >= 1) and (ly < r.B - r.T - 1);
+end;
+
+procedure ComboDragScroll(N: TNode; PX, PY: Integer);
+var
+  r: TRectI;
+  iH, thumbLen, travel, localY: Integer;
+begin
+  if (N = nil) or (not ComboDrag) then Exit;
+  ComboPopupRect(N, r);
+  iH := Max(1, r.B - r.T - 2);
+  thumbLen := Round(Int64(iH) * iH / Max(1, N.Lines.Count * ListRowHeight(N)));
+  if thumbLen < 20 then thumbLen := 20;
+  if thumbLen > iH then thumbLen := iH;
+  travel := Max(1, iH - thumbLen);
+  localY := PY - (r.T + 1) - ComboDragGrab;
+  ComboScroll := Round(Int64(ClampInt(localY, 0, travel)) *
+    ComboMaxScroll(N) / travel);
+  ComboScroll := ClampInt(ComboScroll, 0, ComboMaxScroll(N));
+end;
+
+function PagesTabAt(N: TNode; PX, PY: Integer): Integer;
+var
+  nr: TRectI;
+  lx, ly, tabH, i, x, w, rem, idx: Integer;
+  c: TNode;
+begin
+  Result := -1;
+  if (N = nil) or (N.Kind <> nkPages) then Exit;
+  nr := NodeGlobalRect(N);
+  lx := PX - nr.L;
+  ly := PY - nr.T;
+  tabH := PagesTabHeight(N);
+  if (ly < 0) or (ly >= tabH) or (lx < 1) or (lx >= N.W) then Exit;
+  idx := ControlFontIndex(N);
+  x := 1;
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if (c.Kind <> nkPage) or (not c.Visible) then Continue;
+    rem := N.W - x;
+    if rem <= 0 then Break;
+    w := PagesTabWidth(N, c, idx);
+    if w > rem then w := rem;
+    if (lx >= x) and (lx < x + w) then Exit(i);
+    x := x + w;
+  end;
+end;
+
+procedure PagesSelect(N: TNode; Idx: Integer; Notify: Boolean);
+var
+  old: Integer;
+  c: TNode;
+begin
+  if (N = nil) or (N.Kind <> nkPages) then Exit;
+  if (OpenCombo <> nil) and IsInside(OpenCombo, N) then CloseCombo;
+  old := N.Index;
+  if (Idx >= 0) and (Idx < N.Children.Count) then
+  begin
+    c := TNode(N.Children[Idx]);
+    if (c.Kind = nkPage) and c.Visible then N.Index := Idx;
+  end;
+  if (N.Index < 0) or (N.Index >= N.Children.Count) then N.Index := -1;
+  LayoutDirty := True;
+  if Notify and (old <> N.Index) then
+  begin
+    EmitValueChange(N, N.Index);
+    if (N.Index >= 0) and (N.Index < N.Children.Count) then
+    begin
+      c := TNode(N.Children[N.Index]);
+      if c.Kind = nkPage then EmitValueChange(c, N.Index);
+    end;
+  end;
+end;
+
+function MemoBarAt(N: TNode; PX, PY: Integer; out Axis: Integer): Boolean;
+var
+  nr: TRectI;
+  lx, ly: Integer;
+begin
+  Result := False; Axis := -1;
+  if (N = nil) or (N.Kind <> nkMemo) then Exit;
+  nr := NodeGlobalRect(N);
+  lx := PX - nr.L;
+  ly := PY - nr.T;
+  if N.MemoBarV and (lx >= N.W - MEMO_PAD - MEMO_BAR) and (lx < N.W - MEMO_PAD) and
+     (ly >= MEMO_PAD) and (ly < MEMO_PAD + N.MemoViewH) then
+  begin
+    Result := True; Axis := NGL_SCROLL_VERTICAL; Exit;
+  end;
+  if N.MemoBarH and (ly >= N.H - MEMO_PAD - MEMO_BAR) and (ly < N.H - MEMO_PAD) and
+     (lx >= MEMO_PAD) and (lx < MEMO_PAD + N.MemoViewW) then
+  begin
+    Result := True; Axis := NGL_SCROLL_HORIZONTAL;
+  end;
+end;
+
+procedure MemoDragTo(N: TNode; PX, PY: Integer);
+var
+  nr: TRectI;
+  len, travel, pos: Integer;
+  mx, my: Integer;
+begin
+  if (N = nil) or (MemoDragNode <> N) then Exit;
+  nr := NodeGlobalRect(N);
+  if MemoDragAxis = NGL_SCROLL_VERTICAL then
+  begin
+    len := N.MemoViewH;
+    if len <= 0 then Exit;
+    my := MemoMaxY(N);
+    travel := Max(1, len - MemoDragLen);
+    pos := (PY - nr.T - MEMO_PAD) - MemoDragGrab;
+    N.MemoScrollY := Round(Int64(ClampInt(pos, 0, travel)) * my / travel);
+    ClampMemoScroll(N);
+  end
+  else
+  begin
+    len := N.MemoViewW;
+    if len <= 0 then Exit;
+    mx := MemoMaxX(N);
+    travel := Max(1, len - MemoDragLen);
+    pos := (PX - nr.L - MEMO_PAD) - MemoDragGrab;
+    N.MemoScrollX := Round(Int64(ClampInt(pos, 0, travel)) * mx / travel);
+    ClampMemoScroll(N);
+  end;
+end;
+
+procedure MemoBeginDrag(N: TNode; Axis, PX, PY: Integer);
+var
+  nr: TRectI;
+  len, thumbLen: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkMemo) then Exit;
+  nr := NodeGlobalRect(N);
+  if Axis = NGL_SCROLL_VERTICAL then
+  begin
+    len := N.MemoViewH;
+    thumbLen := Round(Int64(len) * len / Max(1, N.MemoContentH));
+  end
+  else
+  begin
+    len := N.MemoViewW;
+    thumbLen := Round(Int64(len) * len / Max(1, N.MemoContentW));
+  end;
+  if thumbLen < 24 then thumbLen := 24;
+  if thumbLen > len then thumbLen := len;
+  MemoDragNode := N;
+  MemoDragAxis := Axis;
+  MemoDragLen := Max(1, thumbLen);
+  if Axis = NGL_SCROLL_VERTICAL then
+  begin
+    len := Max(1, len - MemoDragLen);
+    if MemoMaxY(N) > 0 then
+      thumbLen := Round(Int64(len) * N.MemoScrollY / MemoMaxY(N))
+    else thumbLen := 0;
+    MemoDragGrab := (PY - nr.T - MEMO_PAD) - thumbLen;
+  end
+  else
+  begin
+    len := Max(1, len - MemoDragLen);
+    if MemoMaxX(N) > 0 then
+      thumbLen := Round(Int64(len) * N.MemoScrollX / MemoMaxX(N))
+    else thumbLen := 0;
+    MemoDragGrab := (PX - nr.L - MEMO_PAD) - thumbLen;
+  end;
+end;
+
+procedure ValidateComboOverlay;
+begin
+  if OpenCombo = nil then Exit;
+  if (OpenCombo.Kind <> nkComboBox) or (not OpenCombo.Enabled) or
+     (not OpenCombo.Visible) or (OpenCombo.Lines = nil) or
+     (OpenCombo.Lines.Count = 0) then
+    CloseCombo;
+end;
+
 procedure ProcessRawEvents;
 var
   raw: TInputEvent;
@@ -1315,14 +1997,31 @@ var
   saxis, thumbPos, thumbLen, travel, lx, ly, step: Integer;
   same, consumed: Boolean;
   wt, cur: TNode;
+  pr: TRectI;
 begin
   EnsureLayouts;
+  ValidateComboOverlay;
   while PollEvent(raw) do
   begin
     case raw.Kind of
       evMouseMove:
         begin
           gpX := raw.X; gpY := raw.Y;
+          if OpenCombo <> nil then
+          begin
+            if ComboDrag then
+              ComboDragScroll(OpenCombo, gpX, gpY);
+            if ComboRowAt(OpenCombo, gpX, gpY, row) then
+              ComboHoverRow := row
+            else
+              ComboHoverRow := -1;
+            Continue;
+          end;
+          if MemoDragNode <> nil then
+          begin
+            MemoDragTo(MemoDragNode, gpX, gpY);
+            Continue;
+          end;
           if ScrollDragNode <> nil then
           begin
             GlobalTopLeft(ScrollDragNode, nx, ny);
@@ -1388,6 +2087,29 @@ begin
       evMouseDown:
         begin
           gpX := raw.X; gpY := raw.Y;
+          if OpenCombo <> nil then
+          begin
+            if PointInRect(NodeGlobalRect(OpenCombo), gpX, gpY) then
+            begin
+              CloseCombo;
+              Continue;
+            end;
+            if ComboBarAt(OpenCombo, gpX, gpY) then
+            begin
+              ComboDrag := True;
+              ComboDragGrab := 8;
+              ComboDragScroll(OpenCombo, gpX, gpY);
+              Continue;
+            end;
+            if ComboRowAt(OpenCombo, gpX, gpY, row) then
+            begin
+              ComboSetIndex(OpenCombo, row, True);
+              CloseCombo;
+              Continue;
+            end;
+            CloseCombo;
+            Continue;
+          end;
           target := HitScrollbar(gpX, gpY, saxis);
           if target <> nil then
           begin
@@ -1428,6 +2150,12 @@ begin
           else
           begin
             target := HitTest(gpX, gpY);
+            if (target <> nil) and (target.Kind = nkMemo) and
+               MemoBarAt(target, gpX, gpY, saxis) then
+            begin
+              MemoBeginDrag(target, saxis, gpX, gpY);
+              Continue;
+            end;
             PressedNode := target;
             PressX := gpX; PressY := gpY; PressButton := raw.ButtonState; Moved := False;
             if target <> nil then
@@ -1456,6 +2184,12 @@ begin
                 row := ListRowAt(target, gpX - nx, gpY - ny);
                 if row >= 0 then
                   ListSelect(target, row, True);
+              end
+              else if target.Kind = nkPages then
+              begin
+                row := PagesTabAt(target, gpX, gpY);
+                if row >= 0 then
+                  PagesSelect(target, row, True);
               end;
             end;
           end;
@@ -1463,6 +2197,16 @@ begin
       evMouseUp:
         begin
           gpX := raw.X; gpY := raw.Y;
+          if ComboDrag then
+          begin
+            ComboDrag := False;
+            Continue;
+          end;
+          if MemoDragNode <> nil then
+          begin
+            MemoDragNode := nil;
+            Continue;
+          end;
           if ScrollDragNode <> nil then
           begin
             ScrollDragNode := nil;
@@ -1494,7 +2238,9 @@ begin
                   target.Checked := not target.Checked;
                   if target.Checked then EmitValueChange(target, 1)
                   else EmitValueChange(target, 0);
-                end;
+                end
+                else if target.Kind = nkComboBox then
+                  ComboOpenFor(target);
                 QueueEvent(NGL_EVT_CLICK, target, gpX - nx, gpY - ny, btn, 0, 0, raw.Shift, 0);
               end;
             end;
@@ -1506,6 +2252,20 @@ begin
       evWheel:
         begin
           gpX := raw.X; gpY := raw.Y;
+          if (OpenCombo <> nil) and (raw.Wheel <> 0) then
+          begin
+            ComboPopupRect(OpenCombo, pr);
+            if PointInRect(pr, gpX, gpY) then
+            begin
+              step := -Round(raw.Wheel * 60 / 120);
+              ComboScroll := ClampInt(ComboScroll + step, 0, ComboMaxScroll(OpenCombo));
+              if ComboRowAt(OpenCombo, gpX, gpY, row) then
+                ComboHoverRow := row
+              else
+                ComboHoverRow := -1;
+              Continue;
+            end;
+          end;
           wt := HitTest(gpX, gpY);
           consumed := False;
           if raw.Wheel <> 0 then
@@ -1520,6 +2280,21 @@ begin
                 ly := cur.ListScrollY;
                 cur.ListScrollY := ClampInt(ly + step, 0, ListMaxScroll(cur));
                 consumed := cur.ListScrollY <> ly;
+              end
+              else if cur.Kind = nkMemo then
+              begin
+                if (raw.Shift and 1) <> 0 then
+                begin
+                  lx := cur.MemoScrollX;
+                  MemoSetScroll(cur, cur.MemoScrollX + step, cur.MemoScrollY);
+                  consumed := cur.MemoScrollX <> lx;
+                end
+                else
+                begin
+                  ly := cur.MemoScrollY;
+                  MemoSetScroll(cur, cur.MemoScrollX, cur.MemoScrollY + step);
+                  consumed := cur.MemoScrollY <> ly;
+                end;
               end
               else if IsScrollNode(cur) then
               begin
@@ -1557,10 +2332,13 @@ begin
         begin
           HoveredListNode := nil;
           HoveredListRow := -1;
+          ComboHoverRow := -1;
           UpdateHover(nil, -1, -1);
         end;
       evKeyDown:
         begin
+          if (raw.Key = 27) and (OpenCombo <> nil) then
+            CloseCombo;
           QueueEvent(NGL_EVT_KEYBOARD, RootNode, 0, 0, 0, 1, 0, raw.Shift, raw.Key);
           HandleEditKey(FocusEdit, raw.Key, raw.Shift);
         end;
@@ -1578,12 +2356,15 @@ begin
           PressedNode := nil;
           ScrollDragNode := nil;
           SliderDragNode := nil;
+          MemoDragNode := nil;
+          CloseCombo;
           HoveredListNode := nil;
           HoveredListRow := -1;
           Moved := False;
         end;
       evResize:
         begin
+          CloseCombo;
           if (WindowNode <> nil) and (WindowNode.Visible) then
           begin
             if (raw.X > 0) and (raw.Y > 0) and
@@ -2127,6 +2908,236 @@ begin
   end;
 end;
 
+procedure DrawMemo(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  idx, rowH, first, last, i, ry, left, top, tx, baseline: Integer;
+  textClip: TRectI;
+  sbX, sbY, sbW, sbH, thumbLen, travel, thumbPos, mx, my: Integer;
+begin
+  if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+    R_Quad(AX, AY, N.W, N.H, N.Color);
+  if N.Border then
+    R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  rowH := MemoRowHeight(N, idx);
+  left := AX + MEMO_PAD;
+  top := AY + MEMO_PAD;
+  textClip := RectIntersect(MapScreenRect(left, top, N.MemoViewW, N.MemoViewH), Clip);
+  if not RectEmpty(textClip) and (N.MemoLines <> nil) and (N.MemoLines.Count > 0) then
+  begin
+    R_SetClip(textClip.L, textClip.T, textClip.R - textClip.L, textClip.B - textClip.T);
+    first := N.MemoScrollY div rowH;
+    last := (N.MemoScrollY + N.MemoViewH - 1) div rowH;
+    if last >= N.MemoLines.Count then last := N.MemoLines.Count - 1;
+    for i := first to last do
+    begin
+      ry := top + i * rowH - N.MemoScrollY;
+      baseline := ry + (rowH - FontHeight(idx)) div 2 + FontAscent(idx);
+      tx := left - N.MemoScrollX;
+      if N.MemoLines[i] <> '' then
+        TextOutAt(idx, tx, baseline, N.MemoLines[i], N.FontColor);
+    end;
+    R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+  end;
+
+  if N.MemoBarV then
+  begin
+    sbX := AX + N.W - MEMO_PAD - MEMO_BAR;
+    sbY := top;
+    sbW := MEMO_BAR;
+    sbH := N.MemoViewH;
+    if (sbW > 0) and (sbH > 0) then
+    begin
+      R_Quad(sbX, sbY, sbW, sbH, C(16, 18, 22, 140));
+      my := MemoMaxY(N);
+      thumbLen := Round(Int64(sbH) * N.MemoViewH / Max(1, N.MemoContentH));
+      if thumbLen < 24 then thumbLen := 24;
+      if thumbLen > sbH then thumbLen := sbH;
+      travel := sbH - thumbLen;
+      thumbPos := 0;
+      if my > 0 then thumbPos := Round(Int64(travel) * N.MemoScrollY / my);
+      R_RoundRectFill(sbX + 3, sbY + thumbPos + 2, Max(1, sbW - 6),
+        Max(1, thumbLen - 4), C(150, 158, 170, 230));
+    end;
+  end;
+  if N.MemoBarH then
+  begin
+    sbX := left;
+    sbY := AY + N.H - MEMO_PAD - MEMO_BAR;
+    sbW := N.MemoViewW;
+    sbH := MEMO_BAR;
+    if (sbW > 0) and (sbH > 0) then
+    begin
+      R_Quad(sbX, sbY, sbW, sbH, C(16, 18, 22, 140));
+      mx := MemoMaxX(N);
+      thumbLen := Round(Int64(sbW) * N.MemoViewW / Max(1, N.MemoContentW));
+      if thumbLen < 24 then thumbLen := 24;
+      if thumbLen > sbW then thumbLen := sbW;
+      travel := sbW - thumbLen;
+      thumbPos := 0;
+      if mx > 0 then thumbPos := Round(Int64(travel) * N.MemoScrollX / mx);
+      R_RoundRectFill(sbX + thumbPos + 2, sbY + 3,
+        Max(1, thumbLen - 4), Max(1, sbH - 6), C(150, 158, 170, 230));
+    end;
+  end;
+end;
+
+procedure DrawComboBox(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  idx, tx, baseY, arrowX: Integer;
+  r: TRectI;
+  col: TColor32;
+begin
+  if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+    R_Quad(AX, AY, N.W, N.H, N.Color);
+  if (OpenCombo = N) then
+    R_Frame(AX, AY, N.W, N.H, 2, C(76, 141, 255, 255))
+  else if (HoveredNode = N) and N.Enabled then
+    R_Frame(AX, AY, N.W, N.H, 1, C(112, 126, 142, 255))
+  else if N.Border then
+    R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  arrowX := AX + N.W - 16;
+  if N.W > 24 then
+  begin
+    r := RectIntersect(Clip, RectMake(AX + 6, AY + 1, arrowX - 2, AY + N.H - 1));
+    if not RectEmpty(r) then
+    begin
+      R_SetClip(r.L, r.T, r.R - r.L, r.B - r.T);
+      tx := AX + 6;
+      baseY := AY + (N.H - FontHeight(idx)) div 2 + FontAscent(idx);
+      if (N.Text <> '') then
+      begin
+        if N.Enabled then
+          TextOutAt(idx, tx, baseY, N.Text, N.FontColor)
+        else
+          TextOutAt(idx, tx, baseY, N.Text, C(120, 126, 134, 220));
+      end;
+      R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+    end;
+    if N.Enabled then col := C(180, 188, 198, 255)
+    else col := C(120, 126, 134, 220);
+    R_Triangle(arrowX, AY + N.H div 2 - 3,
+      arrowX + 8, AY + N.H div 2 - 3,
+      arrowX + 4, AY + N.H div 2 + 3, col);
+  end;
+end;
+
+procedure DrawPages(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  idx, tabH, i, x, w, rem, baseline: Integer;
+  pg: TNode;
+  r: TRectI;
+  selected: Boolean;
+begin
+  if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+    R_Quad(AX, AY, N.W, N.H, N.Color);
+  tabH := PagesTabHeight(N);
+  if tabH > N.H then tabH := N.H;
+  R_Quad(AX + 1, AY + 1, Max(0, N.W - 2), Max(0, tabH - 1),
+    C(24, 27, 26, 255));
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  x := AX + 1;
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    pg := TNode(N.Children[i]);
+    if (pg.Kind <> nkPage) or (not pg.Visible) then Continue;
+    rem := AX + N.W - 1 - x;
+    if rem <= 0 then Break;
+    w := PagesTabWidth(N, pg, idx);
+    if w > rem then w := rem;
+    selected := N.Index = i;
+    if selected then
+    begin
+      R_Quad(x, AY + 1, w, Max(0, tabH - 1), N.Color);
+      R_Quad(x, AY + 1, w, 2, C(76, 141, 255, 255));
+    end
+    else
+      R_Quad(x, AY + 1, w, Max(0, tabH - 1), C(30, 34, 32, 255));
+    r := RectMake(x + 6, AY + 2, x + w - 6, AY + tabH);
+    if not RectEmpty(r) then
+    begin
+      R_SetClip(r.L, r.T, r.R - r.L, r.B - r.T);
+      baseline := AY + (tabH - FontHeight(idx)) div 2 + FontAscent(idx);
+      if selected then
+        TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
+          C(235, 238, 242, 255))
+      else
+        TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
+          N.FontColor);
+      R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+    end;
+    x := x + w;
+  end;
+  if N.Border then
+    R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+end;
+
+procedure DrawComboPopup(N: TNode);
+var
+  pr, rr: TRectI;
+  idx, rowH, count, first, last, i, ry, baseline, innerW, innerH: Integer;
+  maxScroll, sbW, thumbLen, travel, thumbPos: Integer;
+  clipR: TRectI;
+begin
+  if N = nil then Exit;
+  if (not N.Visible) or (not N.Enabled) or (N.Lines = nil) or (N.Lines.Count = 0) then Exit;
+  ComboPopupRect(N, pr);
+  if RectEmpty(pr) then Exit;
+  R_SetClip(pr.L, pr.T, pr.R - pr.L, pr.B - pr.T);
+  R_Quad(pr.L, pr.T, pr.R - pr.L, pr.B - pr.T, C(27, 31, 29, 255));
+  R_Frame(pr.L, pr.T, pr.R - pr.L, pr.B - pr.T, 1, C(96, 108, 122, 255));
+  rowH := ListRowHeight(N);
+  count := N.Lines.Count;
+  innerW := pr.R - pr.L - 2;
+  innerH := pr.B - pr.T - 2;
+  maxScroll := ComboMaxScroll(N);
+  sbW := 0;
+  if maxScroll > 0 then
+  begin
+    sbW := 10;
+    innerW := Max(0, innerW - sbW);
+  end;
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  first := ComboScroll div rowH;
+  last := (ComboScroll + innerH - 1) div rowH;
+  if last >= count then last := count - 1;
+  if innerH > 0 then
+  begin
+    for i := first to last do
+    begin
+      ry := pr.T + 1 + i * rowH - ComboScroll;
+      rr := RectMake(pr.L + 1, ry, pr.L + 1 + innerW, ry + rowH);
+      clipR := RectIntersect(rr, pr);
+      if RectEmpty(clipR) then Continue;
+      R_SetClip(clipR.L, clipR.T, clipR.R - clipR.L, clipR.B - clipR.T);
+      if i = N.Index then
+        R_Quad(pr.L + 1, ry, innerW, rowH, C(52, 84, 132, 255))
+      else if i = ComboHoverRow then
+        R_Quad(pr.L + 1, ry, innerW, rowH, C(48, 58, 56, 255));
+      if N.Lines[i] <> '' then
+      begin
+        baseline := ry + (rowH - FontHeight(idx)) div 2 + FontAscent(idx);
+        TextOutAt(idx, pr.L + 7, baseline, N.Lines[i], N.FontColor);
+      end;
+    end;
+  end;
+  R_SetClip(pr.L, pr.T, pr.R - pr.L, pr.B - pr.T);
+  if maxScroll > 0 then
+  begin
+    R_Quad(pr.R - 11, pr.T + 1, 10, Max(0, pr.B - pr.T - 2), C(16, 18, 22, 140));
+    thumbLen := Round(Int64(innerH) * innerH / Max(1, count * rowH));
+    if thumbLen < 20 then thumbLen := 20;
+    if thumbLen > innerH then thumbLen := innerH;
+    travel := innerH - thumbLen;
+    thumbPos := 0;
+    if maxScroll > 0 then thumbPos := Round(Int64(travel) * ComboScroll / maxScroll);
+    R_RoundRectFill(pr.R - 9, pr.T + 1 + thumbPos + 2, 6,
+      Max(1, thumbLen - 4), C(150, 158, 170, 230));
+  end;
+  R_SetClip(0, 0, WindowNode.W, WindowNode.H);
+end;
+
 procedure DrawSlider(N: TNode; AX, AY: Integer; const Clip: TRectI);
 var
   baseThumb, vThumb, tp, fp: Integer;
@@ -2389,6 +3400,7 @@ var
   oldScale, oldTX, oldTY, newScale, baseSX, baseSY: Single;
 begin
   if (N = nil) or (not N.Visible) then Exit;
+  if (N.Kind = nkPage) and (not PageIsActive(N)) then Exit;
   if N.Kind = nkWindow then
   begin
     for i := 0 to N.Children.Count - 1 do
@@ -2435,6 +3447,14 @@ begin
       DrawCheckBox(N, ax, ay);
     nkListBox:
       DrawListBox(N, ax, ay, drawClip);
+    nkMemo:
+      DrawMemo(N, ax, ay, drawClip);
+    nkComboBox:
+      DrawComboBox(N, ax, ay, drawClip);
+    nkPages:
+      DrawPages(N, ax, ay, drawClip);
+    nkPage:
+      ;
     nkSlider:
       DrawSlider(N, ax, ay, drawClip);
     nkProgressBar:
@@ -2489,6 +3509,8 @@ begin
   R_ResetView;
   if RootNode <> nil then
     RenderNode(RootNode, 0, 0, RectMake(0, 0, WindowNode.W, WindowNode.H));
+  if (OpenCombo <> nil) and (WindowNode <> nil) then
+    DrawComboPopup(OpenCombo);
   R_EndFrame;
   Inc(PaintCount);
 end;
@@ -2793,6 +3815,39 @@ begin Result := NewChild(parent, nkProgressBar); end;
 function ngl_create_scroll(parent: TNodeHandle): TNodeHandle; cdecl;
 begin Result := NewChild(parent, nkScroll); end;
 
+function ngl_create_memo(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkMemo); end;
+
+function ngl_create_combobox(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkComboBox); end;
+
+function ngl_create_pages(parent: TNodeHandle): TNodeHandle; cdecl;
+var n: TNode;
+begin
+  Result := NewChild(parent, nkPages);
+  n := FindNode(Result);
+  if n <> nil then
+  begin
+    n.Index := -1;
+    NormalizePages(n);
+  end;
+end;
+
+function ngl_pages_add_page(parent: TNodeHandle; caption: PAnsiChar): TNodeHandle; cdecl;
+var n: TNode; s: string;
+begin
+  Result := 0;
+  n := FindNode(parent);
+  if (n = nil) or (n.Kind <> nkPages) then Exit;
+  Result := NewChild(parent, nkPage);
+  n := FindNode(Result);
+  if n = nil then Exit;
+  if caption <> nil then s := string(AnsiString(caption)) else s := '';
+  n.Text := s;
+  NormalizePages(n.Parent);
+  LayoutDirty := True;
+end;
+
 procedure ngl_set_x(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.X := value; end;
 
@@ -2827,9 +3882,11 @@ begin
   LayoutDirty := True;
   if not value then
   begin
+    if (OpenCombo <> nil) and IsInside(OpenCombo, n) then CloseCombo;
     if (FocusEdit <> nil) and IsInside(FocusEdit, n) then SetFocusNode(nil);
     if (PressedNode <> nil) and IsInside(PressedNode, n) then PressedNode := nil;
     if (HoveredNode <> nil) and IsInside(HoveredNode, n) then HoveredNode := nil;
+    if (MemoDragNode <> nil) and IsInside(MemoDragNode, n) then MemoDragNode := nil;
     if (SliderDragNode <> nil) and IsInside(SliderDragNode, n) then SliderDragNode := nil;
   end;
 end;
@@ -2838,7 +3895,15 @@ function ngl_get_visible(node: TNodeHandle): Int32; cdecl;
 var n: TNode; begin n := FindNode(node); if (n <> nil) and n.Visible then Result := 1 else Result := 0; end;
 
 procedure ngl_set_enabled(node: TNodeHandle; value: Boolean); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then n.Enabled := value; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if n <> nil then
+  begin
+    n.Enabled := value;
+    if (not value) and (OpenCombo <> nil) and IsInside(OpenCombo, n) then CloseCombo;
+  end;
+end;
 
 procedure ngl_set_parent(node: TNodeHandle; parent: TNodeHandle); cdecl;
 var
@@ -2903,7 +3968,19 @@ begin
   n := FindNode(node);
   if n = nil then Exit;
   if value = nil then s := '' else s := string(AnsiString(value));
+  if n.Kind = nkComboBox then
+  begin
+    ComboSetText(n, s);
+    Exit;
+  end;
   n.Text := s;
+  if n.Kind = nkMemo then
+  begin
+    n.MemoDirty := True;
+    LayoutDirty := True;
+  end
+  else if n.Kind = nkPage then
+    LayoutDirty := True;
   if n.Kind = nkEdit then
   begin
     if n.Cursor > Length(n.Text) then n.Cursor := Length(n.Text);
@@ -2942,11 +4019,25 @@ var n: TNode;
 begin
   n := FindNode(node);
   if (n = nil) or (name = nil) then Exit;
-  if string(AnsiString(name)) <> '' then n.FontName := string(AnsiString(name));
+  if string(AnsiString(name)) <> '' then
+  begin
+    n.FontName := string(AnsiString(name));
+    if n.Kind = nkMemo then begin n.MemoDirty := True; LayoutDirty := True; end
+    else if n.Kind = nkPages then LayoutDirty := True;
+  end;
 end;
 
 procedure ngl_set_font_size(node: TNodeHandle; value: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then n.FontHeight := Max(1, value); end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if n <> nil then
+  begin
+    n.FontHeight := Max(1, value);
+    if n.Kind = nkMemo then begin n.MemoDirty := True; LayoutDirty := True; end
+    else if n.Kind = nkPages then LayoutDirty := True;
+  end;
+end;
 
 procedure ngl_set_font_height(node: TNodeHandle; value: Int32); cdecl;
 begin ngl_set_font_size(node, value); end;
@@ -2955,7 +4046,16 @@ procedure ngl_set_font_color(node: TNodeHandle; rgba: LongWord); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.FontColor := CR(rgba); end;
 
 procedure ngl_set_font_style(node: TNodeHandle; style: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then n.FontStyle := style; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if n <> nil then
+  begin
+    n.FontStyle := style;
+    if n.Kind = nkMemo then begin n.MemoDirty := True; LayoutDirty := True; end
+    else if n.Kind = nkPages then LayoutDirty := True;
+  end;
+end;
 
 procedure ngl_set_text_align(node: TNodeHandle; value: Int32); cdecl;
 begin ngl_set_align(node, value); end;
@@ -2985,9 +4085,16 @@ procedure ngl_set_autowrap(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkFlow) then
+  if n = nil then Exit;
+  if n.Kind = nkFlow then
   begin
     n.FlowAutowrap := value;
+    LayoutDirty := True;
+  end
+  else if n.Kind = nkMemo then
+  begin
+    n.FlowAutowrap := value;
+    n.MemoDirty := True;
     LayoutDirty := True;
   end;
 end;
@@ -3064,37 +4171,60 @@ procedure ngl_set_index(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; r, count: Integer;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkListBox) then Exit;
-  r := value;
-  count := ListLineCount(n);
-  if r < -1 then r := -1;
-  if r > count - 1 then r := count - 1;
-  ListSelect(n, r, False);
+  if n = nil then Exit;
+  if n.Kind = nkListBox then
+  begin
+    r := value;
+    count := ListLineCount(n);
+    if r < -1 then r := -1;
+    if r > count - 1 then r := count - 1;
+    ListSelect(n, r, False);
+  end
+  else if n.Kind = nkComboBox then
+    ComboSetIndex(n, value, False)
+  else if n.Kind = nkPages then
+  begin
+    r := value;
+    if r < -1 then r := -1;
+    if r > n.Children.Count - 1 then r := n.Children.Count - 1;
+    PagesSelect(n, r, False);
+  end;
 end;
 
 procedure ngl_set_lines_count(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkListBox) then Exit;
+  if (n = nil) or ((n.Kind <> nkListBox) and (n.Kind <> nkComboBox)) then Exit;
   if value < 0 then value := 0;
   if n.Lines = nil then n.Lines := TStringList.Create;
   while n.Lines.Count < value do n.Lines.Add('');
   while n.Lines.Count > value do n.Lines.Delete(n.Lines.Count - 1);
   if n.Index >= n.Lines.Count then n.Index := n.Lines.Count - 1;
-  ClampListScroll(n);
+  if n.Kind = nkListBox then
+    ClampListScroll(n)
+  else
+  begin
+    ComboSyncText(n);
+    if (OpenCombo = n) and ((n.Lines.Count = 0) or (n.Index >= n.Lines.Count)) then
+      ComboEnsureVisible(n, Max(0, n.Index));
+    if n.Lines.Count = 0 then CloseCombo;
+  end;
 end;
 
 procedure ngl_set_line(node: TNodeHandle; index: Int32; value: PAnsiChar); cdecl;
 var n: TNode; s: string;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkListBox) or (index < 0) then Exit;
+  if (n = nil) or ((n.Kind <> nkListBox) and (n.Kind <> nkComboBox)) or (index < 0) then Exit;
   if n.Lines = nil then n.Lines := TStringList.Create;
   while n.Lines.Count <= index do n.Lines.Add('');
   if value = nil then s := '' else s := string(AnsiString(value));
   n.Lines[index] := s;
-  ClampListScroll(n);
+  if n.Kind = nkListBox then
+    ClampListScroll(n)
+  else if index = n.Index then
+    ComboSyncText(n);
 end;
 
 procedure ngl_set_all_lines(node: TNodeHandle; value: PAnsiChar); cdecl;
@@ -3104,7 +4234,7 @@ var
   i: Integer;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkListBox) then Exit;
+  if (n = nil) or ((n.Kind <> nkListBox) and (n.Kind <> nkComboBox)) then Exit;
   if n.Lines = nil then n.Lines := TStringList.Create;
   n.Lines.Clear;
   if value <> nil then s := string(AnsiString(value)) else s := '';
@@ -3128,8 +4258,18 @@ begin
     n.Lines.Add(cur);
   end;
   if n.Index >= n.Lines.Count then n.Index := n.Lines.Count - 1;
-  n.ListScrollY := 0;
-  ClampListScroll(n);
+  if n.Kind = nkListBox then
+  begin
+    n.ListScrollY := 0;
+    ClampListScroll(n);
+  end
+  else
+  begin
+    ComboSyncText(n);
+    ComboScroll := 0;
+    if n.Lines.Count = 0 then CloseCombo
+    else if OpenCombo = n then ComboEnsureVisible(n, Max(0, n.Index));
+  end;
 end;
 
 procedure ngl_set_vertical(node: TNodeHandle; value: Boolean); cdecl;
@@ -3154,18 +4294,36 @@ procedure ngl_set_horiz_scroll(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if not IsScrollNode(n) then Exit;
-  if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
-  ClampScroll(n);
+  if n = nil then Exit;
+  if IsScrollNode(n) then
+  begin
+    if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
+    ClampScroll(n);
+  end
+  else if n.Kind = nkMemo then
+  begin
+    if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
+    n.MemoDirty := True;
+    LayoutDirty := True;
+  end;
 end;
 
 procedure ngl_set_vert_scroll(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if not IsScrollNode(n) then Exit;
-  if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
-  ClampScroll(n);
+  if n = nil then Exit;
+  if IsScrollNode(n) then
+  begin
+    if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
+    ClampScroll(n);
+  end
+  else if n.Kind = nkMemo then
+  begin
+    if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
+    n.MemoDirty := True;
+    LayoutDirty := True;
+  end;
 end;
 
 function ngl_get_value(node: TNodeHandle): Int32; cdecl;
@@ -3188,8 +4346,13 @@ end;
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
+  EnsureLayouts;
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkListBox) then Result := n.Index else Result := 0;
+  if (n <> nil) and ((n.Kind = nkListBox) or (n.Kind = nkComboBox) or
+     (n.Kind = nkPages)) then
+    Result := n.Index
+  else
+    Result := 0;
 end;
 
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
@@ -3436,11 +4599,21 @@ procedure ngl_set_scroll_mode(node: TNodeHandle; axis, mode: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (not IsScrollNode(n)) then Exit;
+  if n = nil then Exit;
   if mode <> NGL_SCROLL_AUTO then mode := NGL_SCROLL_OFF;
-  if axis = NGL_SCROLL_VERTICAL then n.ScrollVMode := mode
-  else if axis = NGL_SCROLL_HORIZONTAL then n.ScrollHMode := mode;
-  ClampScroll(n);
+  if IsScrollNode(n) then
+  begin
+    if axis = NGL_SCROLL_VERTICAL then n.ScrollVMode := mode
+    else if axis = NGL_SCROLL_HORIZONTAL then n.ScrollHMode := mode;
+    ClampScroll(n);
+  end
+  else if n.Kind = nkMemo then
+  begin
+    if axis = NGL_SCROLL_VERTICAL then n.ScrollVMode := mode
+    else if axis = NGL_SCROLL_HORIZONTAL then n.ScrollHMode := mode;
+    n.MemoDirty := True;
+    LayoutDirty := True;
+  end;
 end;
 
 function ngl_get_scroll_mode(node: TNodeHandle; axis: Int32): Int32; cdecl;
@@ -3448,7 +4621,8 @@ var n: TNode;
 begin
   n := FindNode(node);
   Result := NGL_SCROLL_OFF;
-  if (n = nil) or (not IsScrollNode(n)) then Exit;
+  if n = nil then Exit;
+  if not (IsScrollNode(n) or (n.Kind = nkMemo)) then Exit;
   if axis = NGL_SCROLL_VERTICAL then Result := n.ScrollVMode
   else if axis = NGL_SCROLL_HORIZONTAL then Result := n.ScrollHMode;
 end;
@@ -3483,14 +4657,22 @@ procedure ngl_set_scroll_pos(node: TNodeHandle; x, y: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ScrollSet(n, x, y, False); end;
+  if n = nil then Exit;
+  EnsureLayouts;
+  if IsScrollNode(n) then
+    ScrollSet(n, x, y, False)
+  else if n.Kind = nkMemo then
+    MemoSetScroll(n, x, y);
 end;
 
 function ngl_get_scroll_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ClampScroll(n); Result := n.ScrollX; end
+  if n = nil then Exit(0);
+  EnsureLayouts;
+  if IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollX; end
+  else if n.Kind = nkMemo then begin ClampMemoScroll(n); Result := n.MemoScrollX; end
   else Result := 0;
 end;
 
@@ -3498,7 +4680,10 @@ function ngl_get_scroll_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then begin EnsureLayouts; ClampScroll(n); Result := n.ScrollY; end
+  if n = nil then Exit(0);
+  EnsureLayouts;
+  if IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollY; end
+  else if n.Kind = nkMemo then begin ClampMemoScroll(n); Result := n.MemoScrollY; end
   else Result := 0;
 end;
 
@@ -3507,7 +4692,9 @@ var n: TNode;
 begin
   EnsureLayouts;
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_HORIZONTAL)
+  if n = nil then Exit(0);
+  if IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_HORIZONTAL)
+  else if n.Kind = nkMemo then Result := MemoMaxX(n)
   else Result := 0;
 end;
 
@@ -3516,7 +4703,9 @@ var n: TNode;
 begin
   EnsureLayouts;
   n := FindNode(node);
-  if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_VERTICAL)
+  if n = nil then Exit(0);
+  if IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_VERTICAL)
+  else if n.Kind = nkMemo then Result := MemoMaxY(n)
   else Result := 0;
 end;
 
@@ -3561,32 +4750,42 @@ procedure ngl_set_scroll_v(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (not IsScrollNode(n)) then Exit;
-  if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
-  ClampScroll(n);
+  if n = nil then Exit;
+  if IsScrollNode(n) then
+  begin
+    if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
+    ClampScroll(n);
+  end
+  else if n.Kind = nkMemo then ngl_set_vert_scroll(node, value);
 end;
 
 procedure ngl_set_scroll_h(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (not IsScrollNode(n)) then Exit;
-  if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
-  ClampScroll(n);
+  if n = nil then Exit;
+  if IsScrollNode(n) then
+  begin
+    if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
+    ClampScroll(n);
+  end
+  else if n.Kind = nkMemo then ngl_set_horiz_scroll(node, value);
 end;
 
 function ngl_get_scroll_v(node: TNodeHandle): Boolean; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  Result := (n <> nil) and IsScrollNode(n) and (n.ScrollVMode = NGL_SCROLL_AUTO);
+  Result := (n <> nil) and (IsScrollNode(n) or (n.Kind = nkMemo)) and
+    (n.ScrollVMode = NGL_SCROLL_AUTO);
 end;
 
 function ngl_get_scroll_h(node: TNodeHandle): Boolean; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  Result := (n <> nil) and IsScrollNode(n) and (n.ScrollHMode = NGL_SCROLL_AUTO);
+  Result := (n <> nil) and (IsScrollNode(n) or (n.Kind = nkMemo)) and
+    (n.ScrollHMode = NGL_SCROLL_AUTO);
 end;
 
 procedure ngl_set_scrollbar_image(node: TNodeHandle; axis, part, image_id: Int32;

@@ -195,3 +195,66 @@ describe "new controls" do
     kept_button.not_nil!.handle.should eq(handle)
   end
 end
+
+describe "Memo, ComboBox and Pages" do
+  it "creates Memo and scrolls long multiline text" do
+    form = controls_form
+    host = form.host.not_nil!
+    lines = (1..30).map { |i| "line #{i}" }.join("\n")
+    memo = GUI::Memo.new(host, text: lines, width: 180, height: 90,
+      vert_scroll: true, horiz_scroll: true)
+    GUI.apply_updates
+    String.new(NONOGL.get_text(memo.handle)).should eq(lines)
+    NONOGL.get_scroll_max_y(memo.handle).should be > 0
+    memo.scroll_to(0, 10_000)
+    memo.scroll_y.should eq(memo.scroll_max_y)
+    memo.text = "short"
+    GUI.apply_updates
+    memo.scroll_y.should eq(0)
+    NONOGL.get_focus.should eq(0)
+  end
+
+  it "creates ComboBox with items, selection and clamping" do
+    form = controls_form
+    host = form.host.not_nil!
+    combo = GUI::ComboBox.new(host, items: ["one", "two", "three"], index: 1)
+    GUI.apply_updates
+    combo.index.should eq(1)
+    combo.current_text.should eq("two")
+    combo.items = "a\nb"
+    GUI.apply_updates
+    NONOGL.get_index(combo.handle).should eq(1)
+    combo.index = 99
+    GUI.apply_updates
+    combo.index.should eq(1)
+    combo.text = "a"
+    GUI.apply_updates
+    combo.index.should eq(0)
+    combo.current_text.should eq("a")
+    String.new(NONOGL.get_text(combo.handle)).should eq("a")
+  end
+
+  it "creates Pages, lays out pages below tabs and normalizes hidden selection" do
+    form = controls_form
+    host = form.host.not_nil!
+    pages = GUI::Pages.new(host, width: 300, height: 200)
+    first = GUI::Page.new(pages, text: "First")
+    GUI::Label.new(first, text: "one")
+    second = GUI::Page.new(pages, text: "Second")
+    GUI::Label.new(second, text: "two")
+    GUI.apply_updates
+    pages.index.should eq(0)
+    NONOGL.get_index(pages.handle).should eq(0)
+    NONOGL.get_y(first.handle).should eq(NONOGL.get_y(second.handle))
+    NONOGL.get_y(first.handle).should be > 0
+    pages.index = 1
+    GUI.apply_updates
+    NONOGL.get_index(pages.handle).should eq(1)
+    second.visible = false
+    pages.index = 0
+    GUI.apply_updates
+    first.visible = false
+    GUI.apply_updates
+    NONOGL.get_index(pages.handle).should eq(-1)
+  end
+end

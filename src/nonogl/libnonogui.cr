@@ -345,6 +345,10 @@ lib NONOGL
   fun create_slider = ngl_create_slider(w : MyWindow) : MyComponent
   fun create_progressbar = ngl_create_progressbar(w : MyWindow) : MyComponent
   fun create_scroll = ngl_create_scroll(w : MyWindow) : MyComponent
+  fun create_memo = ngl_create_memo(w : MyWindow) : MyComponent
+  fun create_combobox = ngl_create_combobox(w : MyWindow) : MyComponent
+  fun create_pages = ngl_create_pages(w : MyWindow) : MyComponent
+  fun pages_add_page = ngl_pages_add_page(w : MyWindow, caption : UInt8*) : MyComponent
 
   # Editor extensions
   fun load_texture = ngl_load_texture(path : UInt8*) : Int32

@@ -57,7 +57,8 @@ spec/                     headless-спеки Crystal-рантайма
   поверх панели задач; на другом размере — фиксированное окно 1920×1080 по
   центру. `Alt+F4` закрывает приложение (в windowed-режиме — `CLOSE_REQUEST`).
 - **Retained-дерево узлов**: `Panel`, `Scroll`, `Flow`, `Label`, `Button`,
-  `CheckBox`, `ListBox`, `Slider`, `ProgressBar`, `Picture`, `Shape` (ellipse,
+  `CheckBox`, `ListBox`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`,
+  `Page`, `Picture`, `Shape` (ellipse,
   rect, round-rect, tria-up/down/left/right, diamond), `Edit`. Свойства:
   координаты, видимость, `enabled`, родитель, z-порядок (порядок создания),
   `clipChildren`, `clickThrough`, цвета `0xRRGGBBAA`, рамка, прозрачность,
@@ -95,6 +96,9 @@ spec/                     headless-спеки Crystal-рантайма
   без смещения > 4 px. `CheckBox` переключается по клику, `ListBox` выбирает
   строку нажатием и прокручивает список колесом, `Slider` перетягивается
   указателем; их `Change` несёт значение в `value` (поле `button` события).
+  `Memo` показывает многострочный текст с переносом и необязательной прокруткой.
+  `ComboBox` открывает overlay-список поверх дерева, `Pages` показывает
+  выбранную страницу под полосой вкладок; оба управляются мышью.
   `Edit` — собственный: фокус, каретка, маска `•`
   (U+2022), Backspace/Delete/стрелки/Home/End, Ctrl+A, ввод цифр/латиницы/
   кириллицы, длина до 120 байт, событие `Change`. `Enter`/`Esc` дополнительно
@@ -162,15 +166,16 @@ spec/                     headless-спеки Crystal-рантайма
 - Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
   GTK3 + FreeType/Fontconfig); нативный Wayland-бэкенд без SDL не делался.
   Подробности Linux — [`linux.md`](linux.md).
-- Реализовано подмножество nonogui: `Button`, `CheckBox`, `ListBox`, `Flow`,
-  `Slider`, `ProgressBar`, `Scroll`; оставшиеся (`Memo`, `ComboBox`, `Pages`,
-  `GLPanel`) имеют no-op экспорты для совместимости DSL.
+- Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
+  `ProgressBar`, `Scroll`, `Memo`, `ComboBox`, `Pages`; `GLPanel` и
+  произвольная отрисовка сырыми GL-вызовами отсутствуют. `Memo` работает
+  только на чтение, `ComboBox`/`Pages` не имеют клавиатурной навигации.
 
 ## Возможные направления улучшений
 
 Фиксируются здесь как кандидаты, а не как обязательства этапа:
 
-- портирование оставшихся виджетов (`Memo`, `ComboBox`, `Pages`, `GLPanel`);
+- безопасный `Canvas` с примитивами вместо `GLPanel` и сырых GL-вызовов;
 - качество текста (кернинг, перенос строк, IME/буфер обмена в `Edit`);
 - оптимизация отрисовки (dirty regions/частичная перерисовка);
 - переносимость (другие ОС/бэкенды окна) и адаптивный DPI.

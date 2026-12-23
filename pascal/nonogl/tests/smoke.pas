@@ -61,6 +61,10 @@ var
   Shape: TNgShape;
   CheckBox: TNgCheckBox;
   ListBox: TNgListBox;
+  Memo: TNgMemo;
+  Combo: TNgComboBox;
+  Pages: TNgPages;
+  Page: TNgPage;
   Slider: TNgSlider;
   Progress: TNgProgressBar;
   Scroll: TNgScroll;
@@ -131,6 +135,29 @@ begin
       ListBox.OnChange := @OnValueChange;
       if ListBox.Index <> 1 then
         Halt(10);
+      Memo := TNgMemo.Create(Panel);
+      Memo.SetBounds(40, 165, 220, 64);
+      Memo.Caption := 'line 1' + #10 + 'line 2' + #10 + 'line 3';
+      Memo.VerticalScroll := True;
+      Memo.AutoWrap := True;
+      if Memo.ScrollMaxY < 0 then
+        Halt(20);
+      Combo := TNgComboBox.Create(Panel);
+      Combo.SetBounds(290, 165, 260, 30);
+      Combo.Items := 'one' + #10 + 'two' + #10 + 'three';
+      Combo.Index := 1;
+      Combo.OnChange := @OnValueChange;
+      if (Combo.Index <> 1) or (Combo.Items <> 'one' + #10 + 'two' + #10 + 'three') then
+        Halt(21);
+      Pages := TNgPages.Create(Panel);
+      Pages.SetBounds(40, 340, 480, 80);
+      Pages.Visible := False;
+      Page := Pages.AddPage('First');
+      Pages.AddPage('Second');
+      Pages.Index := 1;
+      Pages.OnChange := @OnValueChange;
+      if (Pages.Index <> 1) or (Page.Caption <> 'First') then
+        Halt(22);
       Slider := TNgSlider.Create(Panel);
       Slider.SetBounds(290, 245, 260, 32);
       Slider.Value := 150;

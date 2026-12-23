@@ -356,6 +356,7 @@ module GUI
     gui_property horiz_scroll : Bool = false
     gui_property autowrap : Bool = false
     gui_property border : Bool = true
+    gui_property color : UInt32 = 0x2C332F
 
     protected def default_width : Int32
       parent_width_or(DEFAULT_FIELD_WIDTH)
@@ -363,6 +364,28 @@ module GUI
 
     protected def default_height : Int32
       DEFAULT_MEMO_HEIGHT
+    end
+
+    def scroll_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
+    end
+
+    def scroll_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
+    end
+
+    def scroll_max_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
+    end
+
+    def scroll_max_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
+    end
+
+    def scroll_to(x : Int32, y : Int32)
+      return if handle == 0
+      NONOGL.set_scroll_pos(handle, x, y)
+      GUI.mark_property_dirty(self)
     end
   end
 
@@ -403,11 +426,31 @@ module GUI
   end
 
   class ComboBox
-    gui_property index : Int32 = -1, active: true
     gui_property items : String = "", internal: all_lines
+    gui_property index : Int32 = -1, active: true
+    gui_property color : UInt32 = 0x2C332F
+    gui_property border : Bool = true
 
     protected def default_width : Int32
       parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
+
+    protected def default_height : Int32
+      height = effective_font_height + 12
+      height < DEFAULT_CONTROL_HEIGHT ? DEFAULT_CONTROL_HEIGHT : height
+    end
+
+    private def effective_font_height : Int32
+      size = @font_size
+      size > 0 ? size : 1
+    end
+
+    def items=(values : Array(String))
+      self.items = values.join("\n")
+    end
+
+    def current_text : String
+      String.new(NONOGL.get_text(@handle))
     end
   end
 
@@ -426,7 +469,7 @@ module GUI
     default_gui_property text
 
     def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.pages_add_page parent.not_nil!.handle, @text
+      NONOGL.pages_add_page parent.not_nil!.handle, @text.to_unsafe
     end
   end
 
@@ -434,6 +477,12 @@ module GUI
     include FillParentDefaults
 
     gui_property index : Int32 = 0, active: true
+    gui_property font_name : String = "default"
+    gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
+    gui_property font_color : UInt32 = 0
+    gui_property font_style : NONOGUI::FontStyle = NONOGUI::FontStyle::None
+    gui_property color : UInt32 = 0x2C332F
+    gui_property border : Bool = true
 
     def page(**args, &)
       Page.show(**args) do |x|

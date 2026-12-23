@@ -126,6 +126,10 @@ function ngl_create_flow(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_slider(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_progressbar(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_scroll(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_memo(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_combobox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_pages(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_pages_add_page(parent: TnglNode; caption: PAnsiChar): TnglNode; cdecl; external NGL_LIB;
 
 procedure ngl_set_x(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_y(node: TnglNode; value: Int32); cdecl; external NGL_LIB;

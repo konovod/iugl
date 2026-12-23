@@ -21,6 +21,7 @@ ngl_app_init / ngl_create_window / ngl_show_window / ngl_process / ngl_quit
 ngl_create_panel / ngl_create_label / ngl_create_picture / ngl_create_shape / ngl_create_edit
 ngl_create_button / ngl_create_checkbox / ngl_create_listbox / ngl_create_flow
 ngl_create_slider / ngl_create_progressbar / ngl_create_scroll
+ngl_create_memo / ngl_create_combobox / ngl_create_pages / ngl_pages_add_page
 ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
@@ -106,10 +107,10 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
 
 Совместимость с LCL-версией — на уровне назначения операций и Crystal-DSL
 `GUI::Form`/`Panel`/`Scroll`/`Flow`/`Label`/`Button`/`CheckBox`/`ListBox`/
-`Slider`/`ProgressBar`/`Picture`/`Edit`/`Rect`, а не бинарная совместимость
-DLL. Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
-`ProgressBar`, `Scroll`; не реализованы `Memo`, `ComboBox`, `Pages`,
-`GLPanel` (оставлены no-op экспорты, чтобы старый DSL компилировался).
+`Slider`/`ProgressBar`/`Picture`/`Edit`/`Rect`/`Memo`/`ComboBox`/`Pages`.
+Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
+`ProgressBar`, `Scroll`, `Memo`, `ComboBox`, `Pages`; `GLPanel` и прямой
+OpenGL-колбэк не реализованы.
 
 Прокручивается только `Scroll` (`ngl_create_scroll`): режим, ширина, размер
 контента, позиция, `scroll_into_view` и ассеты полос задаются `ngl_*scroll*`
@@ -126,6 +127,15 @@ DLL. Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
 l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера частей и цепочки
 отката — в [`controls.md`](controls.md) и `nonogl.h`. Для `ImageId` годятся
 индексы `ngl_load_images`/`ngl_load_texture`, `image_id < 0` очищает часть.
+
+`Memo` использует общие `ngl_set_vert_scroll`/`ngl_set_horiz_scroll`/
+`ngl_set_autowrap`; `ngl_get_scroll_*` и `ngl_set_scroll_pos` для него читают и
+задают позицию текста. `ComboBox` хранит пункты в `ngl_set_all_lines`, выбор —
+в `ngl_set_index`; пользовательский выбор шлёт `Change` с индексом.
+`ngl_create_pages` создаёт контейнер, `ngl_pages_add_page` добавляет страницу и
+возвращает её handle; выбор страницы — `ngl_set_index`, `Change` приходит на
+`Pages` и на выбранную `Page` с индексом. Программные `ngl_set_index` событий
+не порождают.
 
 ## Сборка
 

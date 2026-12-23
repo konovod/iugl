@@ -88,6 +88,14 @@ end.
   `OnChange(Sender, AValue)` (0/1).
 - `TNgListBox` — `Items` (строки через `#10`), `Index` (он же `ItemIndex`),
   `Color`, `Border`, шрифт, `OnChange(Sender, AValue)` (индекс или -1).
+- `TNgMemo` — только отображение: `Caption`, `Color`, `Border`, шрифт,
+  `AutoWrap`, `VerticalScroll`, `HorizontalScroll`, `ScrollX/Y`,
+  `ScrollMaxX/Y`, `ScrollTo(X, Y)`.
+- `TNgComboBox` — `Items` (строки через `#10`), `Index`/`ItemIndex`, `Color`,
+  `Border`, шрифт, `OnChange(Sender, AValue)` (выбранный индекс).
+- `TNgPages` — `Index`, `Color`, `Border`, шрифт, `OnChange` и
+  `AddPage(Caption): TNgPage`; `TNgPage.Caption`/`OnChange`, дети создаются с
+  родителем-страницей. `AddPage` возвращает страницу-контейнер.
 - `TNgSlider` — `Value` 0..100, `Vertical`, `OnChange(Sender, AValue)`.
 - `TNgProgressBar` — `Value` 0..100, `Vertical`, без событий.
 - `TNgFlow` — раскладка детей: `Vertical`, `Autowrap`, `Border`. Размер
@@ -156,8 +164,10 @@ AMaxY: Integer) of object`; программный `ScrollTo` его не выз
 - `TNgButton` рисуется средствами nonogl, а не темой LCL.
 - Шрифт задаётся в единицах редактора (`font-size`), обёртка передаёт в
   native высоту `size + 2`, как редактор форм.
-- Текст однострочный; переносов и IME нет (ограничения nonogl).
-- Прокрутка есть только у `TNgScroll`; `TNgListBox` прокручивает строки сам.
+- `Memo` показывает многострочный текст с переносом; редактирования с
+  клавиатуры и IME нет.
+- Прокрутка есть у `TNgScroll`, `TNgMemo`; `TNgListBox` и `TNgComboBox`
+  прокручивают строки сами.
 - Приложение не должно создавать контролы до `TNgApplication.Initialize`.
 
 ## Проверки

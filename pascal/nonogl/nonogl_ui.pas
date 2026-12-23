@@ -333,6 +333,137 @@ type
     property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
   end;
 
+  TNgMemo = class(TNgControl)
+  private
+    FCaption: string;
+    FColor: TNgColor;
+    FBorder: Boolean;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FAutoWrap, FVerticalScroll, FHorizontalScroll: Boolean;
+    procedure SetCaption(const AValue: string);
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetAutoWrap(AValue: Boolean);
+    procedure SetVerticalScroll(AValue: Boolean);
+    procedure SetHorizontalScroll(AValue: Boolean);
+    function GetScrollX: Integer;
+    function GetScrollY: Integer;
+    function GetScrollMaxX: Integer;
+    function GetScrollMaxY: Integer;
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure ScrollTo(AX, AY: Integer);
+    property Caption: string read FCaption write SetCaption;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property AutoWrap: Boolean read FAutoWrap write SetAutoWrap;
+    property VerticalScroll: Boolean read FVerticalScroll write SetVerticalScroll;
+    property HorizontalScroll: Boolean read FHorizontalScroll write SetHorizontalScroll;
+    property ScrollX: Integer read GetScrollX;
+    property ScrollY: Integer read GetScrollY;
+    property ScrollMaxX: Integer read GetScrollMaxX;
+    property ScrollMaxY: Integer read GetScrollMaxY;
+  end;
+
+  TNgComboBox = class(TNgControl)
+  private
+    FItems: string;
+    FColor: TNgColor;
+    FBorder: Boolean;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FOnChange: TNgChangeEvent;
+    procedure SetItems(const AValue: string);
+    procedure SetIndex(AValue: Integer);
+    function GetIndex: Integer;
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure DoValueChange(AValue: Integer); override;
+    property Items: string read FItems write SetItems;
+    property Index: Integer read GetIndex write SetIndex;
+    property ItemIndex: Integer read GetIndex write SetIndex;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgPage = class(TNgControl)
+  private
+    FCaption: string;
+    FOnChange: TNgChangeEvent;
+    procedure SetCaption(const AValue: string);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl; const ACaption: string); reintroduce;
+    procedure DoValueChange(AValue: Integer); override;
+    property Caption: string read FCaption write SetCaption;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgPages = class(TNgControl)
+  private
+    FColor: TNgColor;
+    FBorder: Boolean;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FOnChange: TNgChangeEvent;
+    procedure SetIndex(AValue: Integer);
+    function GetIndex: Integer;
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    procedure DoValueChange(AValue: Integer); override;
+    function AddPage(const ACaption: string): TNgPage;
+    property Index: Integer read GetIndex write SetIndex;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
   TNgSlider = class(TNgControl)
   private
     FVertical: Boolean;
@@ -1576,6 +1707,346 @@ begin
 end;
 
 procedure TNgListBox.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgMemo ---------- }
+
+constructor TNgMemo.Create(AParent: TNgControl);
+begin
+  FCaption := '';
+  FColor := $2C332FFF;
+  FBorder := True;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FAutoWrap := False;
+  FVerticalScroll := False;
+  FHorizontalScroll := False;
+  inherited Create(AParent);
+  SetCaption(FCaption);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+  SetAutoWrap(FAutoWrap);
+  SetVerticalScroll(FVerticalScroll);
+  SetHorizontalScroll(FHorizontalScroll);
+end;
+
+function TNgMemo.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_memo(AParentHandle);
+end;
+
+procedure TNgMemo.SetCaption(const AValue: string);
+var
+  U: UTF8String;
+begin
+  FCaption := AValue;
+  if FHandle = 0 then Exit;
+  U := UTF8Encode(FCaption);
+  ngl_set_text(FHandle, PAnsiChar(U));
+end;
+
+procedure TNgMemo.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgMemo.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then ngl_set_border(FHandle, Ord(FBorder));
+end;
+
+procedure TNgMemo.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgMemo.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgMemo.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgMemo.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgMemo.SetAutoWrap(AValue: Boolean);
+begin
+  FAutoWrap := AValue;
+  if FHandle <> 0 then ngl_set_autowrap(FHandle, Ord(FAutoWrap));
+end;
+
+procedure TNgMemo.SetVerticalScroll(AValue: Boolean);
+begin
+  FVerticalScroll := AValue;
+  if FHandle <> 0 then ngl_set_scroll_v(FHandle, Ord(FVerticalScroll));
+end;
+
+procedure TNgMemo.SetHorizontalScroll(AValue: Boolean);
+begin
+  FHorizontalScroll := AValue;
+  if FHandle <> 0 then ngl_set_scroll_h(FHandle, Ord(FHorizontalScroll));
+end;
+
+function TNgMemo.GetScrollX: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_scroll_x(FHandle) else Result := 0;
+end;
+
+function TNgMemo.GetScrollY: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_scroll_y(FHandle) else Result := 0;
+end;
+
+function TNgMemo.GetScrollMaxX: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_scroll_max_x(FHandle) else Result := 0;
+end;
+
+function TNgMemo.GetScrollMaxY: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_scroll_max_y(FHandle) else Result := 0;
+end;
+
+procedure TNgMemo.ScrollTo(AX, AY: Integer);
+begin
+  if FHandle <> 0 then ngl_set_scroll_pos(FHandle, AX, AY);
+end;
+
+{ ---------- TNgComboBox ---------- }
+
+constructor TNgComboBox.Create(AParent: TNgControl);
+begin
+  FItems := '';
+  FColor := $2C332FFF;
+  FBorder := True;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FOnChange := nil;
+  inherited Create(AParent);
+  SetItems(FItems);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+end;
+
+function TNgComboBox.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_combobox(AParentHandle);
+end;
+
+procedure TNgComboBox.SetItems(const AValue: string);
+var
+  U: UTF8String;
+begin
+  FItems := AValue;
+  if FHandle = 0 then Exit;
+  U := UTF8Encode(FItems);
+  ngl_set_all_lines(FHandle, PAnsiChar(U));
+end;
+
+procedure TNgComboBox.SetIndex(AValue: Integer);
+begin
+  if FHandle <> 0 then ngl_set_index(FHandle, AValue);
+end;
+
+function TNgComboBox.GetIndex: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_index(FHandle) else Result := -1;
+end;
+
+procedure TNgComboBox.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgComboBox.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then ngl_set_border(FHandle, Ord(FBorder));
+end;
+
+procedure TNgComboBox.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgComboBox.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgComboBox.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgComboBox.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgComboBox.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgComboBox.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgPages ---------- }
+
+constructor TNgPages.Create(AParent: TNgControl);
+begin
+  FColor := $2C332FFF;
+  FBorder := True;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FOnChange := nil;
+  inherited Create(AParent);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+end;
+
+function TNgPages.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_pages(AParentHandle);
+end;
+
+procedure TNgPages.SetIndex(AValue: Integer);
+begin
+  if FHandle <> 0 then ngl_set_index(FHandle, AValue);
+end;
+
+function TNgPages.GetIndex: Integer;
+begin
+  if FHandle <> 0 then Result := ngl_get_index(FHandle) else Result := -1;
+end;
+
+procedure TNgPages.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgPages.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then ngl_set_border(FHandle, Ord(FBorder));
+end;
+
+procedure TNgPages.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgPages.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgPages.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgPages.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgPages.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgPages.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+function TNgPages.AddPage(const ACaption: string): TNgPage;
+begin
+  Result := TNgPage.Create(Self, ACaption);
+end;
+
+{ ---------- TNgPage ---------- }
+
+constructor TNgPage.Create(AParent: TNgControl; const ACaption: string);
+begin
+  FCaption := ACaption;
+  FOnChange := nil;
+  inherited Create(AParent);
+end;
+
+function TNgPage.CreateNative(AParentHandle: TnglNode): TnglNode;
+var
+  U: UTF8String;
+begin
+  U := UTF8Encode(FCaption);
+  Result := ngl_pages_add_page(AParentHandle, PAnsiChar(U));
+end;
+
+procedure TNgPage.SetCaption(const AValue: string);
+var
+  U: UTF8String;
+begin
+  FCaption := AValue;
+  if FHandle = 0 then Exit;
+  U := UTF8Encode(FCaption);
+  ngl_set_text(FHandle, PAnsiChar(U));
+end;
+
+procedure TNgPage.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgPage.DoValueChange(AValue: Integer);
 begin
   if Assigned(FOnChange) then
     FOnChange(Self, AValue);
