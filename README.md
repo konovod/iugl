@@ -12,7 +12,7 @@ GUI-фреймворков.
 | Путь | Что это |
 | --- | --- |
 | `native/iugl/` | Нативное ядро: Win32 + WGL (Windows) и SDL2 + OpenGL + GTK3 (Linux), дерево узлов, hit-test, события, GL-батчер, текст GDI/FreeType, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/iugl.h`. |
-| `src/iugl/` | Crystal-биндинг `IUGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Scroll`, `Flow`, `Label`, `Button`, `CheckBox`, `ListBox`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`, `Picture`, `Edit`, фигуры, события, PNG-скины). Точка входа — `src/iugl.cr`. |
+| `src/iugl/` | Crystal-биндинг `IUGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Scroll`, `Flow`, `Label`, `Button`, `CheckBox`, `ListBox`, `Tree`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`, `Picture`, `Edit`, фигуры, события, PNG-скины). Точка входа — `src/iugl.cr`. |
 | `pascal/iugl/` | Pascal-обёртка `iugl_api.pas` + `iugl_ui.pas` поверх `iugl` без LCL. |
 | `examples/` | Минимальные примеры на Crystal и Pascal. |
 | `spec/` | Headless-спеки Crystal-рантайма. |
@@ -67,7 +67,7 @@ GUI.run(HelloForm.new(text: "hello", width: 640, height: 480))
 16 px и пересчитывает ширину/высоту при изменении `text` и шрифта; `Panel` и контейнеры при
 создании получают размер родителя. Явные `width`/`height` (включая `0`) фиксируют ось и
 отключают для неё умолчание. `font_height` остаётся совместимым alias для `font_size`.
-Прокрутка есть у `Scroll`, `Memo` и `ListBox`; `Panel` не прокручивается, а `Flow` меняет
+Прокрутка есть у `Scroll`, `Memo`, `ListBox` и `Tree`; `Panel` не прокручивается, а `Flow` меняет
 размер по содержимому и для прокрутки помещается внутрь `Scroll`. Новые контролы
 и кастомизация вида PNG-ассетами описаны в [`docs/controls.md`](docs/controls.md).
 
@@ -86,7 +86,7 @@ uses SysUtils, iugl_ui;
 - [`docs/architecture.md`](docs/architecture.md) — устройство ядра и Crystal-слоя.
 - [`docs/native-api.md`](docs/native-api.md) — C ABI и экспорты.
 - [`docs/reactive-model.md`](docs/reactive-model.md) — декларативный `on_render`, ключи, `invalidate`.
-- [`docs/controls.md`](docs/controls.md) - `Button`, `CheckBox`, `ListBox`, `ComboBox`, `Memo`, `Pages`, `Flow`, `Slider`, `ProgressBar` и PNG-скины.
+- [`docs/controls.md`](docs/controls.md) - `Button`, `CheckBox`, `ListBox`, `Tree`, `ComboBox`, `Memo`, `Pages`, `Flow`, `Slider`, `ProgressBar` и PNG-скины.
 - [`docs/scroll.md`](docs/scroll.md) — прокрутка `Scroll` и размещение `Flow` внутри неё.
 - [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) — Pascal-обёртка.
 - [`docs/build.md`](docs/build.md) — сборка и проверки.

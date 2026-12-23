@@ -63,6 +63,7 @@ var
   ListBox: TNgListBox;
   Memo: TNgMemo;
   Combo: TNgComboBox;
+  Tree: TNgTree;
   Pages: TNgPages;
   Page: TNgPage;
   Slider: TNgSlider;
@@ -149,6 +150,23 @@ begin
       Combo.OnChange := @OnValueChange;
       if (Combo.Index <> 1) or (Combo.Items <> 'one' + #10 + 'two' + #10 + 'three') then
         Halt(21);
+      Tree := TNgTree.Create(Panel);
+      Tree.SetBounds(290, 330, 250, 90);
+      Tree.AddNode('Root', -1, True);
+      Tree.AddNode('Child', 0, False);
+      Tree.AddNode('Other', -1, False);
+      if (Tree.GetExpanded(0) <> True) or (Tree.GetExpanded(1) <> False) then
+        Halt(23);
+      Tree.SetExpanded(0, False);
+      if Tree.GetExpanded(0) then
+        Halt(24);
+      Tree.SelectedNode := 1;
+      if Tree.SelectedNode <> 1 then
+        Halt(25);
+      Tree.SetNodeText(1, 'Renamed');
+      Tree.RemoveNode(1);
+      if Tree.SelectedNode <> -1 then
+        Halt(26);
       Pages := TNgPages.Create(Panel);
       Pages.SetBounds(40, 340, 480, 80);
       Pages.Visible := False;

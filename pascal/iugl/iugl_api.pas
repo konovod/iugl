@@ -39,6 +39,7 @@ const
   NGL_EVT_RESIZE = 8;
   NGL_EVT_CLOSE_REQUEST = 9;
   NGL_EVT_SCROLL = 10;
+  NGL_EVT_TOGGLE = 11;
 
   NGL_BUTTON_PART_NORMAL = 0;
   NGL_BUTTON_PART_HOVER = 1;
@@ -61,6 +62,13 @@ const
   NGL_LISTBOX_PART_ROW_SELECTED = 3;
   NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4;
   NGL_LISTBOX_PART_ROW_DISABLED = 5;
+
+  NGL_TREE_PART_BACKGROUND = 0;
+  NGL_TREE_PART_ROW = 1;
+  NGL_TREE_PART_ROW_HOVER = 2;
+  NGL_TREE_PART_ROW_SELECTED = 3;
+  NGL_TREE_PART_ROW_SELECTED_HOVER = 4;
+  NGL_TREE_PART_ROW_DISABLED = 5;
 
   NGL_FLOW_PART_BACKGROUND = 0;
 
@@ -122,6 +130,7 @@ function ngl_create_edit(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_button(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_checkbox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_listbox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_tree(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_flow(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_slider(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_progressbar(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
@@ -135,6 +144,14 @@ procedure ngl_set_x(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_y(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_w(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_h(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+function ngl_tree_add_node(node: TnglNode; parent_id: Int32; text: PAnsiChar;
+  expanded: Int32): Int32; cdecl; external NGL_LIB;
+procedure ngl_tree_remove_node(node: TnglNode; node_id: Int32); cdecl; external NGL_LIB;
+procedure ngl_tree_clear(node: TnglNode); cdecl; external NGL_LIB;
+procedure ngl_tree_set_node_text(node: TnglNode; node_id: Int32;
+  text: PAnsiChar); cdecl; external NGL_LIB;
+procedure ngl_tree_set_expanded(node: TnglNode; node_id, expanded: Int32); cdecl; external NGL_LIB;
+function ngl_tree_get_expanded(node: TnglNode; node_id: Int32): Int32; cdecl; external NGL_LIB;
 function ngl_get_x(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_y(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_w(node: TnglNode): Int32; cdecl; external NGL_LIB;

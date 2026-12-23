@@ -47,6 +47,7 @@ const
   NGL_EVT_RESIZE = 8;
   NGL_EVT_CLOSE_REQUEST = 9;
   NGL_EVT_SCROLL = 10;
+  NGL_EVT_TOGGLE = 11;
 
   NGL_SCROLL_VERTICAL = 0;
   NGL_SCROLL_HORIZONTAL = 1;
@@ -80,6 +81,13 @@ const
   NGL_LISTBOX_PART_ROW_SELECTED = 3;
   NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4;
   NGL_LISTBOX_PART_ROW_DISABLED = 5;
+
+  NGL_TREE_PART_BACKGROUND = 0;
+  NGL_TREE_PART_ROW = 1;
+  NGL_TREE_PART_ROW_HOVER = 2;
+  NGL_TREE_PART_ROW_SELECTED = 3;
+  NGL_TREE_PART_ROW_SELECTED_HOVER = 4;
+  NGL_TREE_PART_ROW_DISABLED = 5;
 
   NGL_FLOW_PART_BACKGROUND = 0;
 
@@ -122,6 +130,7 @@ function ngl_create_edit(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_button(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_checkbox(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_listbox(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_tree(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_flow(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_slider(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_progressbar(parent: TNodeHandle): TNodeHandle; cdecl;
@@ -194,6 +203,14 @@ function ngl_get_button_pressed(node: TNodeHandle): Int32; cdecl;
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
 
+function ngl_tree_add_node(node: TNodeHandle; parent_id: Int32;
+  text: PAnsiChar; expanded: Int32): Int32; cdecl;
+procedure ngl_tree_remove_node(node: TNodeHandle; node_id: Int32); cdecl;
+procedure ngl_tree_clear(node: TNodeHandle); cdecl;
+procedure ngl_tree_set_node_text(node: TNodeHandle; node_id: Int32; text: PAnsiChar); cdecl;
+procedure ngl_tree_set_expanded(node: TNodeHandle; node_id, expanded: Int32); cdecl;
+function ngl_tree_get_expanded(node: TNodeHandle; node_id: Int32): Int32; cdecl;
+
 function ngl_load_images(directory: PAnsiChar; checksum_ignored: PAnsiChar): Int32; cdecl;
 function ngl_measure_text(font_name: PAnsiChar; height: Int32; bold: Boolean;
   text: PAnsiChar): Int32; cdecl;
@@ -244,7 +261,27 @@ implementation
 type
   TNodeKind = (nkWindow, nkPanel, nkLabel, nkPicture, nkShape, nkEdit,
     nkButton, nkCheckBox, nkListBox, nkFlow, nkSlider, nkProgressBar, nkScroll,
-    nkMemo, nkComboBox, nkPages, nkPage);
+    nkMemo, nkComboBox, nkPages, nkPage, nkTree);
+
+  TTreeNode = record
+    Id, ParentId: Integer;
+    Text: string;
+    Expanded, Removed: Boolean;
+  end;
+  TTreeRow = record
+    NodeIndex, Depth: Integer;
+  end;
+  TTreeState = class
+    Nodes: array of TTreeNode;
+    Rows: array of TTreeRow;
+    Dirty: Boolean;
+    ScrollY, NextId: Integer;
+    constructor Create;
+    procedure Invalidate;
+    procedure Rebuild;
+    function FindIndex(Id: Integer): Integer;
+    function HasChildren(Id: Integer): Boolean;
+  end;
 
   TScrollPart = record
     ImageId, L, T, R, B: Integer;
@@ -289,6 +326,7 @@ type
     FlowLimitW, FlowLimitH: Integer;
     Index, ItemHeight: Integer;
     Lines: TStringList;
+    Tree: TTreeState;
     Skin: array of TImageSlice;
     ListScrollY: Integer;
     MemoLines: TStringList;
@@ -315,6 +353,8 @@ var
   ScrollDragNode, SliderDragNode: TNode;
   HoveredListNode: TNode;
   HoveredListRow: Integer = -1;
+  HoveredTreeNode: TNode;
+  HoveredTreeId: Integer = -1;
   OpenCombo: TNode;
   ComboHoverRow: Integer = -1;
   ComboScroll: Integer = 0;
@@ -384,6 +424,7 @@ begin
   Index := -1;
   ItemHeight := 0;
   Lines := nil;
+  Tree := nil;
   ListScrollY := 0;
   MemoLines := nil;
   MemoDirty := True;
@@ -407,7 +448,7 @@ begin
     Align := 1;
     Valign := 1;
   end;
-  if AKind in [nkPanel, nkScroll, nkButton, nkListBox, nkMemo, nkComboBox,
+  if AKind in [nkPanel, nkScroll, nkButton, nkListBox, nkTree, nkMemo, nkComboBox,
     nkPages] then
     Border := True;
   if AKind = nkFlow then
@@ -436,9 +477,79 @@ destructor TNode.Destroy;
 begin
   Lines.Free;
   Lines := nil;
+  Tree.Free;
+  Tree := nil;
   MemoLines.Free;
   MemoLines := nil;
   inherited Destroy;
+end;
+
+constructor TTreeState.Create;
+begin
+  inherited Create;
+  Dirty := True;
+  ScrollY := 0;
+  NextId := 0;
+  SetLength(Nodes, 0);
+  SetLength(Rows, 0);
+end;
+
+procedure TTreeState.Invalidate;
+begin
+  Dirty := True;
+end;
+
+function TTreeState.FindIndex(Id: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  for I := 0 to High(Nodes) do
+    if (not Nodes[I].Removed) and (Nodes[I].Id = Id) then
+    begin
+      Result := I;
+      Exit;
+    end;
+end;
+
+function TTreeState.HasChildren(Id: Integer): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to High(Nodes) do
+    if (not Nodes[I].Removed) and (Nodes[I].ParentId = Id) then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+procedure TTreeState.Rebuild;
+var
+  I, Count: Integer;
+  procedure Visit(Index, Depth: Integer);
+  var
+    J: Integer;
+  begin
+    if Count >= Length(Rows) then
+      SetLength(Rows, Max(8, Count * 2));
+    Rows[Count].NodeIndex := Index;
+    Rows[Count].Depth := Depth;
+    Inc(Count);
+    if not Nodes[Index].Expanded then Exit;
+    for J := 0 to High(Nodes) do
+      if (not Nodes[J].Removed) and (Nodes[J].ParentId = Nodes[Index].Id) then
+        Visit(J, Depth + 1);
+  end;
+begin
+  if not Dirty then Exit;
+  Dirty := False;
+  Count := 0;
+  for I := 0 to High(Nodes) do
+    if (not Nodes[I].Removed) and (Nodes[I].ParentId < 0) then
+      Visit(I, 0);
+  SetLength(Rows, Count);
 end;
 
 function CR(U: LongWord): TColor32; inline;
@@ -776,6 +887,11 @@ begin
     HoveredListNode := nil;
     HoveredListRow := -1;
   end;
+  if (HoveredTreeNode <> nil) and IsInside(HoveredTreeNode, N) then
+  begin
+    HoveredTreeNode := nil;
+    HoveredTreeId := -1;
+  end;
   if (MemoDragNode <> nil) and IsInside(MemoDragNode, N) then MemoDragNode := nil;
   if (OpenCombo <> nil) and IsInside(OpenCombo, N) then CloseCombo;
   for i := 0 to N.Children.Count - 1 do
@@ -838,6 +954,252 @@ begin
   if Row >= 0 then ListScrollIntoView(N, Row);
   if Notify and (old <> N.Index) then
     EmitValueChange(N, N.Index);
+end;
+
+procedure TreeEnsure(N: TNode);
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  if N.Tree = nil then N.Tree := TTreeState.Create;
+  N.Tree.Rebuild;
+end;
+
+function TreeRowHeight(N: TNode): Integer; inline;
+begin
+  Result := ListRowHeight(N);
+end;
+
+function TreeVisibleCount(N: TNode): Integer; inline;
+begin
+  if (N = nil) or (N.Tree = nil) then Result := 0
+  else Result := Length(N.Tree.Rows);
+end;
+
+function TreeMaxScroll(N: TNode): Integer;
+begin
+  Result := Max(0, TreeVisibleCount(N) * TreeRowHeight(N) - ListInnerHeight(N));
+end;
+
+function TreeScrollbarWidth(N: TNode): Integer; inline;
+begin
+  if TreeMaxScroll(N) > 0 then Result := 12 else Result := 0;
+end;
+
+procedure ClampTreeScroll(N: TNode);
+var
+  mx: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  mx := TreeMaxScroll(N);
+  if N.Tree.ScrollY < 0 then N.Tree.ScrollY := 0;
+  if N.Tree.ScrollY > mx then N.Tree.ScrollY := mx;
+end;
+
+procedure TreeResetHover(N: TNode);
+begin
+  if HoveredTreeNode = N then
+  begin
+    HoveredTreeNode := nil;
+    HoveredTreeId := -1;
+  end;
+end;
+
+function TreeRowAt(N: TNode; LX, LY: Integer): Integer;
+var
+  top, innerH, rr: Integer;
+begin
+  Result := -1;
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  ClampTreeScroll(N);
+  top := Ord(N.Border);
+  innerH := ListInnerHeight(N);
+  if innerH <= 0 then Exit;
+  if (TreeMaxScroll(N) > 0) and (LX >= N.W - TreeScrollbarWidth(N)) then Exit;
+  if (LY < top) or (LY >= top + innerH) then Exit;
+  rr := LY - top + N.Tree.ScrollY;
+  if rr < 0 then Exit;
+  rr := rr div TreeRowHeight(N);
+  if rr < TreeVisibleCount(N) then Result := rr;
+end;
+
+function TreeRowId(N: TNode; Row: Integer): Integer;
+begin
+  Result := -1;
+  if (N = nil) or (N.Tree = nil) or (Row < 0) or
+     (Row >= Length(N.Tree.Rows)) then Exit;
+  Result := N.Tree.Nodes[N.Tree.Rows[Row].NodeIndex].Id;
+end;
+
+function TreeRowHasChildren(N: TNode; Row: Integer): Boolean;
+var
+  idx: Integer;
+begin
+  Result := False;
+  if (N = nil) or (N.Tree = nil) or (Row < 0) or
+     (Row >= Length(N.Tree.Rows)) then Exit;
+  idx := N.Tree.Rows[Row].NodeIndex;
+  Result := N.Tree.HasChildren(N.Tree.Nodes[idx].Id);
+end;
+
+function TreeDisclosureAt(N: TNode; Row, LX: Integer): Boolean;
+var
+  left: Integer;
+begin
+  Result := False;
+  if (N = nil) or (N.Tree = nil) or (Row < 0) or
+     (Row >= Length(N.Tree.Rows)) then Exit;
+  if not TreeRowHasChildren(N, Row) then Exit;
+  left := Ord(N.Border) + 6 + N.Tree.Rows[Row].Depth * 16;
+  Result := (LX >= left) and (LX < left + 16);
+end;
+
+procedure TreeScrollRowIntoView(N: TNode; Row: Integer);
+var
+  innerH, top, bottom: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) or (Row < 0) or
+     (N.Tree = nil) or (Row >= Length(N.Tree.Rows)) then Exit;
+  innerH := ListInnerHeight(N);
+  top := Row * TreeRowHeight(N);
+  bottom := top + TreeRowHeight(N);
+  if top < N.Tree.ScrollY then N.Tree.ScrollY := top;
+  if bottom > N.Tree.ScrollY + innerH then N.Tree.ScrollY := bottom - innerH;
+  ClampTreeScroll(N);
+end;
+
+procedure TreeSetExpanded(N: TNode; Id: Integer; Value, Notify: Boolean);
+var
+  idx: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  idx := N.Tree.FindIndex(Id);
+  if idx < 0 then Exit;
+  if N.Tree.Nodes[idx].Expanded = Value then Exit;
+  N.Tree.Nodes[idx].Expanded := Value;
+  N.Tree.Invalidate;
+  TreeEnsure(N);
+  ClampTreeScroll(N);
+  TreeResetHover(N);
+  if Notify then
+    QueueEvent(NGL_EVT_TOGGLE, N, 0, 0, Id, Ord(Value), 0, 0, 0);
+end;
+
+procedure TreeExpandAncestors(N: TNode; Id: Integer);
+var
+  cur, idx, guard: Integer;
+  changed: Boolean;
+begin
+  changed := False;
+  cur := Id;
+  guard := 0;
+  while (cur >= 0) and (guard <= Length(N.Tree.Nodes)) do
+  begin
+    Inc(guard);
+    idx := N.Tree.FindIndex(cur);
+    if idx < 0 then Break;
+    cur := N.Tree.Nodes[idx].ParentId;
+    if cur < 0 then Break;
+    idx := N.Tree.FindIndex(cur);
+    if idx < 0 then Break;
+    if not N.Tree.Nodes[idx].Expanded then
+    begin
+      N.Tree.Nodes[idx].Expanded := True;
+      changed := True;
+    end;
+  end;
+  if changed then
+  begin
+    N.Tree.Invalidate;
+    TreeEnsure(N);
+    TreeResetHover(N);
+  end;
+end;
+
+procedure TreeSelect(N: TNode; Id: Integer; Notify: Boolean);
+var
+  old, idx, row, oldScroll: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  old := N.Index;
+  oldScroll := N.Tree.ScrollY;
+  idx := N.Tree.FindIndex(Id);
+  if idx < 0 then
+    N.Index := -1
+  else
+  begin
+    TreeExpandAncestors(N, Id);
+    N.Index := Id;
+    row := 0;
+    while (row < Length(N.Tree.Rows)) and
+          (N.Tree.Rows[row].NodeIndex <> idx) do Inc(row);
+    if row < Length(N.Tree.Rows) then TreeScrollRowIntoView(N, row);
+    if N.Tree.ScrollY <> oldScroll then TreeResetHover(N);
+  end;
+  if Notify and (old <> N.Index) then EmitValueChange(N, N.Index);
+end;
+
+procedure MarkTreeRemoved(TS: TTreeState; Id: Integer);
+var
+  I: Integer;
+begin
+  for I := 0 to High(TS.Nodes) do
+    if (not TS.Nodes[I].Removed) and (TS.Nodes[I].ParentId = Id) then
+    begin
+      TS.Nodes[I].Removed := True;
+      MarkTreeRemoved(TS, TS.Nodes[I].Id);
+    end;
+end;
+
+procedure TreeRemoveSubtree(N: TNode; Id: Integer);
+var
+  idx, i, j: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  idx := N.Tree.FindIndex(Id);
+  if idx < 0 then Exit;
+  N.Tree.Nodes[idx].Removed := True;
+  MarkTreeRemoved(N.Tree, Id);
+  j := 0;
+  for i := 0 to High(N.Tree.Nodes) do
+    if not N.Tree.Nodes[i].Removed then
+    begin
+      if i <> j then N.Tree.Nodes[j] := N.Tree.Nodes[i];
+      Inc(j);
+    end;
+  SetLength(N.Tree.Nodes, j);
+  N.Tree.Invalidate;
+  TreeEnsure(N);
+  if N.Index >= 0 then
+    if N.Tree.FindIndex(N.Index) < 0 then N.Index := -1;
+  ClampTreeScroll(N);
+  TreeResetHover(N);
+end;
+
+procedure TreeClear(N: TNode);
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  if N.Tree = nil then N.Tree := TTreeState.Create;
+  SetLength(N.Tree.Nodes, 0);
+  SetLength(N.Tree.Rows, 0);
+  N.Tree.NextId := 0;
+  N.Tree.ScrollY := 0;
+  N.Tree.Dirty := False;
+  N.Index := -1;
+  TreeResetHover(N);
+end;
+
+procedure TreeSetNodeText(N: TNode; Id: Integer; const Text: string);
+var
+  idx: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkTree) then Exit;
+  TreeEnsure(N);
+  idx := N.Tree.FindIndex(Id);
+  if idx >= 0 then N.Tree.Nodes[idx].Text := Text;
 end;
 
 function ClampInt(V, L, H: Integer): Integer; inline;
@@ -2129,18 +2491,34 @@ begin
               GlobalTopLeft(target, nx, ny);
               if target.Kind = nkListBox then
               begin
+                HoveredTreeNode := nil;
+                HoveredTreeId := -1;
                 HoveredListNode := target;
                 HoveredListRow := ListRowAt(target, gpX - nx, gpY - ny);
+              end
+              else if target.Kind = nkTree then
+              begin
+                HoveredListNode := nil;
+                HoveredListRow := -1;
+                HoveredTreeNode := target;
+                HoveredTreeId := -1;
+                if TreeRowAt(target, gpX - nx, gpY - ny) >= 0 then
+                  HoveredTreeId := TreeRowId(target,
+                    TreeRowAt(target, gpX - nx, gpY - ny));
               end
               else begin
                 HoveredListNode := nil;
                 HoveredListRow := -1;
+                HoveredTreeNode := nil;
+                HoveredTreeId := -1;
               end;
               QueueEvent(NGL_EVT_MOUSE_MOVE, target, gpX - nx, gpY - ny, 0, 0, 0, raw.Shift, 0);
             end
             else begin
               HoveredListNode := nil;
               HoveredListRow := -1;
+              HoveredTreeNode := nil;
+              HoveredTreeId := -1;
             end;
           end;
         end;
@@ -2245,6 +2623,19 @@ begin
                 if row >= 0 then
                   ListSelect(target, row, True);
               end
+              else if target.Kind = nkTree then
+              begin
+                GlobalTopLeft(target, nx, ny);
+                row := TreeRowAt(target, gpX - nx, gpY - ny);
+                if row >= 0 then
+                begin
+                  if TreeDisclosureAt(target, row, gpX - nx) then
+                    TreeSetExpanded(target, TreeRowId(target, row),
+                      not target.Tree.Nodes[target.Tree.Rows[row].NodeIndex].Expanded, True)
+                  else
+                    TreeSelect(target, TreeRowId(target, row), True);
+                end;
+              end
               else if target.Kind = nkPages then
               begin
                 row := PagesTabAt(target, gpX, gpY);
@@ -2341,6 +2732,14 @@ begin
                 cur.ListScrollY := ClampInt(ly + step, 0, ListMaxScroll(cur));
                 consumed := cur.ListScrollY <> ly;
               end
+              else if cur.Kind = nkTree then
+              begin
+                TreeEnsure(cur);
+                ly := cur.Tree.ScrollY;
+                cur.Tree.ScrollY := ClampInt(ly + step, 0, TreeMaxScroll(cur));
+                consumed := cur.Tree.ScrollY <> ly;
+                if consumed then TreeResetHover(cur);
+              end
               else if cur.Kind = nkMemo then
               begin
                 if (raw.Shift and 1) <> 0 then
@@ -2392,6 +2791,8 @@ begin
         begin
           HoveredListNode := nil;
           HoveredListRow := -1;
+          HoveredTreeNode := nil;
+          HoveredTreeId := -1;
           ComboHoverRow := -1;
           UpdateHover(nil, -1, -1);
         end;
@@ -2420,6 +2821,8 @@ begin
           CloseCombo;
           HoveredListNode := nil;
           HoveredListRow := -1;
+          HoveredTreeNode := nil;
+          HoveredTreeId := -1;
           Moved := False;
         end;
       evResize:
@@ -2968,6 +3371,118 @@ begin
   end;
 end;
 
+procedure DrawTree(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  idx, rowH, count, first, last, i, ry, innerX, innerW, top, innerH: Integer;
+  sbW, sbX, maxScroll, thumbLen, travel, thumbPos: Integer;
+  tx, baseline, depth, left, cx, cy, nodeId: Integer;
+  rowRect, clipR: TRectI;
+  drawn, hasKids, selected, hovered: Boolean;
+  arrowColor: TColor32;
+begin
+  if not DrawNodePart(N, NGL_TREE_PART_BACKGROUND, AX, AY, N.W, N.H) then
+  begin
+    if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+      R_Quad(AX, AY, N.W, N.H, N.Color);
+    if N.Border then
+      R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+  end;
+  TreeEnsure(N);
+  ClampTreeScroll(N);
+  top := Ord(N.Border);
+  innerH := ListInnerHeight(N);
+  innerX := AX + top;
+  innerW := N.W - 2 * top - TreeScrollbarWidth(N);
+  if innerW < 0 then innerW := 0;
+  rowH := TreeRowHeight(N);
+  count := TreeVisibleCount(N);
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  if (count > 0) and (innerH > 0) and (innerW > 0) then
+  begin
+    first := N.Tree.ScrollY div rowH;
+    last := (N.Tree.ScrollY + innerH - 1) div rowH;
+    if last >= count then last := count - 1;
+    for i := first to last do
+    begin
+      ry := AY + top + i * rowH - N.Tree.ScrollY;
+      nodeId := N.Tree.Nodes[N.Tree.Rows[i].NodeIndex].Id;
+      depth := N.Tree.Rows[i].Depth;
+      selected := nodeId = N.Index;
+      hovered := (HoveredTreeNode = N) and (HoveredTreeId = nodeId);
+      hasKids := TreeRowHasChildren(N, i);
+      rowRect := MapScreenRect(innerX, ry, innerW, rowH);
+      clipR := RectIntersect(rowRect, Clip);
+      if RectEmpty(clipR) then Continue;
+      R_SetClip(clipR.L, clipR.T, clipR.R - clipR.L, clipR.B - clipR.T);
+      drawn := False;
+      if not N.Enabled then
+        drawn := DrawNodePartList(N, [NGL_TREE_PART_ROW_DISABLED,
+          NGL_TREE_PART_ROW], innerX, ry, innerW, rowH)
+      else if selected then
+      begin
+        if hovered then
+          drawn := DrawNodePartList(N, [NGL_TREE_PART_ROW_SELECTED_HOVER,
+            NGL_TREE_PART_ROW_SELECTED, NGL_TREE_PART_ROW_HOVER,
+            NGL_TREE_PART_ROW], innerX, ry, innerW, rowH)
+        else
+          drawn := DrawNodePartList(N, [NGL_TREE_PART_ROW_SELECTED,
+            NGL_TREE_PART_ROW], innerX, ry, innerW, rowH);
+      end
+      else if hovered then
+        drawn := DrawNodePartList(N, [NGL_TREE_PART_ROW_HOVER,
+          NGL_TREE_PART_ROW], innerX, ry, innerW, rowH)
+      else
+        drawn := DrawNodePart(N, NGL_TREE_PART_ROW, innerX, ry, innerW, rowH);
+      if not drawn then
+      begin
+        if selected then
+          R_Quad(innerX, ry, innerW, rowH, C(52, 84, 132, 255))
+        else if hovered then
+          R_Quad(innerX, ry, innerW, rowH, C(48, 58, 56, 255));
+      end;
+      left := innerX + 6 + depth * 16;
+      if hasKids then
+      begin
+        if N.Enabled then
+          arrowColor := C(190, 198, 208, 255)
+        else
+          arrowColor := C(110, 116, 122, 255);
+        cx := left + 6;
+        cy := ry + rowH div 2;
+        if N.Tree.Nodes[N.Tree.Rows[i].NodeIndex].Expanded then
+          R_Triangle(cx - 3, cy - 2, cx + 3, cy - 2, cx, cy + 3, arrowColor)
+        else
+          R_Triangle(cx - 2, cy - 3, cx - 2, cy + 3, cx + 3, cy, arrowColor);
+      end;
+      if N.Tree.Nodes[N.Tree.Rows[i].NodeIndex].Text <> '' then
+      begin
+        tx := left + 18;
+        baseline := ry + (rowH - FontHeight(idx)) div 2 + FontAscent(idx);
+        TextOutAt(idx, tx, baseline,
+          N.Tree.Nodes[N.Tree.Rows[i].NodeIndex].Text, N.FontColor);
+      end;
+    end;
+    R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+  end;
+  maxScroll := TreeMaxScroll(N);
+  if maxScroll > 0 then
+  begin
+    sbW := TreeScrollbarWidth(N);
+    sbX := AX + N.W - sbW;
+    R_Quad(sbX, AY, sbW, N.H, C(16, 18, 22, 140));
+    thumbLen := Round(Int64(N.H) * ListInnerHeight(N) /
+      Max(1, count * rowH));
+    if thumbLen < 24 then thumbLen := 24;
+    if thumbLen > N.H then thumbLen := N.H;
+    travel := N.H - thumbLen;
+    thumbPos := 0;
+    if maxScroll > 0 then
+      thumbPos := Round(Int64(travel) * N.Tree.ScrollY / maxScroll);
+    R_RoundRectFill(sbX + 3, AY + thumbPos + 2, Max(1, sbW - 6),
+      Max(1, thumbLen - 4), C(150, 158, 170, 230));
+  end;
+end;
+
 procedure DrawMemo(N: TNode; AX, AY: Integer; const Clip: TRectI);
 var
   idx, rowH, first, last, i, ry, left, top, tx, baseline: Integer;
@@ -3507,6 +4022,8 @@ begin
       DrawCheckBox(N, ax, ay);
     nkListBox:
       DrawListBox(N, ax, ay, drawClip);
+    nkTree:
+      DrawTree(N, ax, ay, drawClip);
     nkMemo:
       DrawMemo(N, ax, ay, drawClip);
     nkComboBox:
@@ -3862,6 +4379,9 @@ begin Result := NewChild(parent, nkCheckBox); end;
 
 function ngl_create_listbox(parent: TNodeHandle): TNodeHandle; cdecl;
 begin Result := NewChild(parent, nkListBox); end;
+
+function ngl_create_tree(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkTree); end;
 
 function ngl_create_flow(parent: TNodeHandle): TNodeHandle; cdecl;
 begin Result := NewChild(parent, nkFlow); end;
@@ -4251,6 +4771,8 @@ begin
     if r > count - 1 then r := count - 1;
     ListSelect(n, r, False);
   end
+  else if n.Kind = nkTree then
+    TreeSelect(n, value, False)
   else if n.Kind = nkComboBox then
     ComboSetIndex(n, value, False)
   else if n.Kind = nkPages then
@@ -4419,8 +4941,8 @@ var n: TNode;
 begin
   EnsureLayouts;
   n := FindNode(node);
-  if (n <> nil) and ((n.Kind = nkListBox) or (n.Kind = nkComboBox) or
-     (n.Kind = nkPages)) then
+  if (n <> nil) and ((n.Kind = nkListBox) or (n.Kind = nkTree) or
+     (n.Kind = nkComboBox) or (n.Kind = nkPages)) then
     Result := n.Index
   else
     Result := 0;
@@ -4431,6 +4953,75 @@ var n: TNode;
 begin
   n := FindNode(node);
   if (n <> nil) and (n.Kind = nkCheckBox) and n.Checked then Result := 1 else Result := 0;
+end;
+
+function ngl_tree_add_node(node: TNodeHandle; parent_id: Int32;
+  text: PAnsiChar; expanded: Int32): Int32; cdecl;
+var
+  n: TNode;
+  s: string;
+  k: Integer;
+begin
+  Result := -1;
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkTree) then Exit;
+  TreeEnsure(n);
+  if parent_id >= 0 then
+    if n.Tree.FindIndex(parent_id) < 0 then Exit;
+  if text <> nil then s := string(AnsiString(text)) else s := '';
+  k := Length(n.Tree.Nodes);
+  SetLength(n.Tree.Nodes, k + 1);
+  Result := n.Tree.NextId;
+  Inc(n.Tree.NextId);
+  n.Tree.Nodes[k].Id := Result;
+  n.Tree.Nodes[k].ParentId := parent_id;
+  n.Tree.Nodes[k].Text := s;
+  n.Tree.Nodes[k].Expanded := expanded <> 0;
+  n.Tree.Nodes[k].Removed := False;
+  n.Tree.Invalidate;
+  TreeResetHover(n);
+end;
+
+procedure ngl_tree_remove_node(node: TNodeHandle; node_id: Int32); cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkTree) then
+    TreeRemoveSubtree(n, node_id);
+end;
+
+procedure ngl_tree_clear(node: TNodeHandle); cdecl;
+begin
+  TreeClear(FindNode(node));
+end;
+
+procedure ngl_tree_set_node_text(node: TNodeHandle; node_id: Int32; text: PAnsiChar); cdecl;
+var
+  n: TNode;
+  s: string;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkTree) then Exit;
+  if text <> nil then s := string(AnsiString(text)) else s := '';
+  TreeSetNodeText(n, node_id, s);
+end;
+
+procedure ngl_tree_set_expanded(node: TNodeHandle; node_id, expanded: Int32); cdecl;
+begin
+  TreeSetExpanded(FindNode(node), node_id, expanded <> 0, False);
+end;
+
+function ngl_tree_get_expanded(node: TNodeHandle; node_id: Int32): Int32; cdecl;
+var
+  n: TNode;
+  k: Integer;
+begin
+  Result := 0;
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkTree) then Exit;
+  TreeEnsure(n);
+  k := n.Tree.FindIndex(node_id);
+  if (k >= 0) and n.Tree.Nodes[k].Expanded then Result := 1;
 end;
 
 function ngl_measure_text(font_name: PAnsiChar; height: Int32; bold: Boolean;

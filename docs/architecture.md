@@ -38,7 +38,7 @@ src/iugl/               Crystal-биндинги и DSL
   ffi.cr                  C ABI, публичный фасад IUGL и типы событий
   base.cr                 GUI::Component, GUI::Form, GUI.run, диспетчер событий
   declarative.cr          декларативные области: повтор DSL, ключи, сверка, invalidate
-  elements.cr             GUI::Panel/Scroll/Flow/Button/CheckBox/ListBox/Slider/ProgressBar, load_images
+  elements.cr             GUI::Panel/Scroll/Flow/Button/CheckBox/ListBox/Tree/Slider/ProgressBar, load_images
   skins.cr                GUI::Skinnable и таблицы частей PNG-скинов
   custom.cr               ImageButton, indirect_gui_property
   fragment.cr             GUI::Fragment
@@ -57,7 +57,7 @@ spec/                     headless-спеки Crystal-рантайма
   поверх панели задач; на другом размере — фиксированное окно 1920×1080 по
   центру. `Alt+F4` закрывает приложение (в windowed-режиме — `CLOSE_REQUEST`).
 - **Retained-дерево узлов**: `Panel`, `Scroll`, `Flow`, `Label`, `Button`,
-  `CheckBox`, `ListBox`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`,
+  `CheckBox`, `ListBox`, `Tree`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`,
   `Page`, `Picture`, `Shape` (ellipse,
   rect, round-rect, tria-up/down/left/right, diamond), `Edit`. Свойства:
   координаты, видимость, `enabled`, родитель, z-порядок (порядок создания),
@@ -97,8 +97,10 @@ spec/                     headless-спеки Crystal-рантайма
   `enabled`, `clickThrough`), захватывает указатель при drag, шлёт
   `MouseBorder` по пути узлов, `Click` — только при отпускании на том же узле
   без смещения > 4 px. `CheckBox` переключается по клику, `ListBox` выбирает
-  строку нажатием и прокручивает список колесом, `Slider` перетягивается
-  указателем; их `Change` несёт значение в `value` (поле `button` события).
+  строку нажатием и прокручивает список колесом, `Tree` раскрывает узлы по
+  стрелке, выбирает строки и прокручивается колесом; `Slider` перетягивается
+  указателем; их `Change`, а также `Toggle` дерева несут значение в полях
+  события.
   `Memo` показывает многострочный текст с переносом и необязательной прокруткой.
   `ComboBox` открывает overlay-список поверх дерева, `Pages` показывает
   выбранную страницу под полосой вкладок; оба управляются мышью.
@@ -169,7 +171,7 @@ spec/                     headless-спеки Crystal-рантайма
 - Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
   GTK3 + FreeType/Fontconfig); нативный Wayland-бэкенд без SDL не делался.
   Подробности Linux — [`linux.md`](linux.md).
-- Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
+- Реализованы `Button`, `CheckBox`, `ListBox`, `Tree`, `Flow`, `Slider`,
   `ProgressBar`, `Scroll`, `Memo`, `ComboBox`, `Pages`; `GLPanel` и
   произвольная отрисовка сырыми GL-вызовами отсутствуют. `Memo` работает
   только на чтение, `ComboBox`/`Pages` не имеют клавиатурной навигации.

@@ -51,7 +51,8 @@ enum ngl_event_type {
     NGL_EVT_WHEEL = 7,
     NGL_EVT_RESIZE = 8,
     NGL_EVT_CLOSE_REQUEST = 9,
-    NGL_EVT_SCROLL = 10
+    NGL_EVT_SCROLL = 10,
+    NGL_EVT_TOGGLE = 11
 };
 
 enum ngl_scroll_axis { NGL_SCROLL_VERTICAL = 0, NGL_SCROLL_HORIZONTAL = 1 };
@@ -91,6 +92,15 @@ enum ngl_listbox_part {
     NGL_LISTBOX_PART_ROW_SELECTED = 3,
     NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4,
     NGL_LISTBOX_PART_ROW_DISABLED = 5
+};
+
+enum ngl_tree_part {
+    NGL_TREE_PART_BACKGROUND = 0,
+    NGL_TREE_PART_ROW = 1,
+    NGL_TREE_PART_ROW_HOVER = 2,
+    NGL_TREE_PART_ROW_SELECTED = 3,
+    NGL_TREE_PART_ROW_SELECTED_HOVER = 4,
+    NGL_TREE_PART_ROW_DISABLED = 5
 };
 
 enum ngl_flow_part {
@@ -159,6 +169,7 @@ NGL_API ngl_node ngl_create_edit(ngl_node parent);
 NGL_API ngl_node ngl_create_button(ngl_node parent);
 NGL_API ngl_node ngl_create_checkbox(ngl_node parent);
 NGL_API ngl_node ngl_create_listbox(ngl_node parent);
+NGL_API ngl_node ngl_create_tree(ngl_node parent);
 NGL_API ngl_node ngl_create_flow(ngl_node parent);
 NGL_API ngl_node ngl_create_slider(ngl_node parent);
 NGL_API ngl_node ngl_create_progressbar(ngl_node parent);
@@ -230,6 +241,16 @@ NGL_API int32_t ngl_get_value(ngl_node node);
 NGL_API int32_t ngl_get_button_pressed(ngl_node node);
 NGL_API int32_t ngl_get_index(ngl_node node);
 NGL_API int32_t ngl_get_checked(ngl_node node);
+
+/* Tree nodes: ids remain stable until removed/cleared; -1 is none/no parent.
+ * Toggle event: node = tree, button = node id, down = 1 expanded / 0 collapsed. */
+NGL_API int32_t ngl_tree_add_node(ngl_node node, int32_t parent_id,
+                                  const char* text, int32_t expanded);
+NGL_API void ngl_tree_remove_node(ngl_node node, int32_t node_id);
+NGL_API void ngl_tree_clear(ngl_node node);
+NGL_API void ngl_tree_set_node_text(ngl_node node, int32_t node_id, const char* text);
+NGL_API void ngl_tree_set_expanded(ngl_node node, int32_t node_id, int32_t expanded);
+NGL_API int32_t ngl_tree_get_expanded(ngl_node node, int32_t node_id);
 
 NGL_API int32_t ngl_load_images(const char* directory, const char* checksum_ignored);
 NGL_API int32_t ngl_measure_text(const char* font_name, int32_t height, int bold, const char* text);

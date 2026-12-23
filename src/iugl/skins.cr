@@ -72,6 +72,20 @@ module GUI
     end
   end
 
+  module TreeSkin
+    def skin_part(part : Symbol) : Int32
+      case part
+      when :background         then IUGL::TREE_PART_BACKGROUND
+      when :row                then IUGL::TREE_PART_ROW
+      when :row_hover          then IUGL::TREE_PART_ROW_HOVER
+      when :row_selected       then IUGL::TREE_PART_ROW_SELECTED
+      when :row_selected_hover then IUGL::TREE_PART_ROW_SELECTED_HOVER
+      when :row_disabled       then IUGL::TREE_PART_ROW_DISABLED
+      else                          raise ArgumentError.new("unknown Tree skin part: #{part}")
+      end
+    end
+  end
+
   module FlowSkin
     def skin_part(part : Symbol) : Int32
       case part

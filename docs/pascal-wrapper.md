@@ -88,6 +88,11 @@ end.
   `OnChange(Sender, AValue)` (0/1).
 - `TNgListBox` — `Items` (строки через `#10`), `Index` (он же `ItemIndex`),
   `Color`, `Border`, шрифт, `OnChange(Sender, AValue)` (индекс или -1).
+- `TNgTree` — иерархия: `AddNode(Text, ParentId = -1, Expanded = False): Integer`,
+  `RemoveNode`, `ClearNodes`, `SetNodeText`, `SetExpanded`, `GetExpanded`,
+  `SelectedNode`/`Index` (id узла или -1), `Color`, `Border`, шрифт,
+  `OnChange(Sender, AValue)` и `OnToggle(Sender, ANodeId, AExpanded)`.
+  Программный выбор разворачивает скрытых предков.
 - `TNgMemo` — только отображение: `Caption`, `Color`, `Border`, шрифт,
   `AutoWrap`, `VerticalScroll`, `HorizontalScroll`, `ScrollX/Y`,
   `ScrollMaxX/Y`, `ScrollTo(X, Y)`.
@@ -144,10 +149,12 @@ Button.ClearSkinImage(NGL_BUTTON_PART_PRESSED);
 ## События и hit-test
 
 Нативные события приходят по handle узла; обёртка находит контрол и вызывает
-его обработчик с `Sender = контрол`. `OnChange` у `CheckBox`, `ListBox` и
-`Slider` имеет вид `procedure(Sender: TObject; AValue: Integer) of object`.
-`OnScroll` у `TNgScroll` — `procedure(Sender: TObject; AX, AY, AMaxX,
-AMaxY: Integer) of object`; программный `ScrollTo` его не вызывает.
+его обработчик с `Sender = контрол`. `OnChange` у `CheckBox`, `ListBox`, `TNgTree` и `Slider` имеет вид
+`procedure(Sender: TObject; AValue: Integer) of object`; у `TNgTree` значение —
+id узла. `OnToggle` у `TNgTree` — `procedure(Sender: TObject; ANodeId: Integer;
+AExpanded: Boolean) of object`. `OnScroll` у `TNgScroll` —
+`procedure(Sender: TObject; AX, AY, AMaxX, AMaxY: Integer) of object`;
+программный `ScrollTo` его не вызывает.
 `OnMouseEnter`/`OnMouseLeave` синтезируются из `MOUSE_BORDER`. Нажатие кнопки
 мыши обновляет визуальное состояние native-кнопки, `Click` приходит только при
 отпускании на том же узле.
@@ -166,8 +173,9 @@ AMaxY: Integer) of object`; программный `ScrollTo` его не выз
   native высоту `size + 2`, как редактор форм.
 - `Memo` показывает многострочный текст с переносом; редактирования с
   клавиатуры и IME нет.
-- Прокрутка есть у `TNgScroll`, `TNgMemo`; `TNgListBox` и `TNgComboBox`
-  прокручивают строки сами.
+- Прокрутка есть у `TNgScroll`, `TNgMemo`; `TNgListBox`, `TNgTree` и
+  `TNgComboBox` прокручивают строки сами. `TNgTree` не имеет клавиатурной
+  навигации.
 - Приложение не должно создавать контролы до `TNgApplication.Initialize`.
 
 ## Проверки

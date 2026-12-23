@@ -15,6 +15,7 @@ type
   TNgVAlign = (vaTop, vaCenter, vaBottom);
   TNgButtonState = (bsNormal, bsPressed, bsDisabled, bsHover);
   TNgChangeEvent = procedure(Sender: TObject; AValue: Integer) of object;
+  TNgToggleEvent = procedure(Sender: TObject; ANodeId: Integer; AExpanded: Boolean) of object;
   TNgScrollEvent = procedure(Sender: TObject; AX, AY, AMaxX, AMaxY: Integer) of object;
 
   TNgApplication = class;
@@ -68,6 +69,7 @@ type
     procedure DoMouseEnter; virtual;
     procedure DoMouseLeave; virtual;
     procedure DoValueChange(AValue: Integer); virtual;
+    procedure DoToggle(ANodeId: Integer; AExpanded: Boolean); virtual;
     procedure DoScroll(AX, AY, AMaxX, AMaxY: Integer); virtual;
     function LoadSkinImage(APart: Integer; const AFileName: string;
       ALeft: Integer = 0; ATop: Integer = 0; ARight: Integer = 0;
@@ -331,6 +333,51 @@ type
     property FontColor: TNgColor read FFontColor write SetFontColor;
     property Bold: Boolean read FBold write SetBold;
     property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+  end;
+
+  TNgTree = class(TNgControl)
+  private
+    FColor: TNgColor;
+    FBorder: Boolean;
+    FFontName: string;
+    FFontSize: Integer;
+    FFontColor: TNgColor;
+    FBold: Boolean;
+    FOnChange: TNgChangeEvent;
+    FOnToggle: TNgToggleEvent;
+    procedure SetSelectedNode(AValue: Integer);
+    function GetSelectedNode: Integer;
+    procedure SetColor(AValue: TNgColor);
+    procedure SetBorder(AValue: Boolean);
+    procedure SetFontName(const AValue: string);
+    procedure SetFontSize(AValue: Integer);
+    procedure SetFontColor(AValue: TNgColor);
+    procedure SetBold(AValue: Boolean);
+    procedure SetOnChange(AValue: TNgChangeEvent);
+    procedure SetOnToggle(AValue: TNgToggleEvent);
+  protected
+    function CreateNative(AParentHandle: TnglNode): TnglNode; override;
+  public
+    constructor Create(AParent: TNgControl); override;
+    function AddNode(const AText: string; AParentId: Integer = -1;
+      AExpanded: Boolean = False): Integer;
+    procedure RemoveNode(ANodeId: Integer);
+    procedure ClearNodes;
+    procedure SetNodeText(ANodeId: Integer; const AText: string);
+    procedure SetExpanded(ANodeId: Integer; AExpanded: Boolean);
+    function GetExpanded(ANodeId: Integer): Boolean;
+    procedure DoValueChange(AValue: Integer); override;
+    procedure DoToggle(ANodeId: Integer; AExpanded: Boolean); override;
+    property SelectedNode: Integer read GetSelectedNode write SetSelectedNode;
+    property Index: Integer read GetSelectedNode write SetSelectedNode;
+    property Color: TNgColor read FColor write SetColor;
+    property Border: Boolean read FBorder write SetBorder;
+    property FontName: string read FFontName write SetFontName;
+    property FontSize: Integer read FFontSize write SetFontSize;
+    property FontColor: TNgColor read FFontColor write SetFontColor;
+    property Bold: Boolean read FBold write SetBold;
+    property OnChange: TNgChangeEvent read FOnChange write SetOnChange;
+    property OnToggle: TNgToggleEvent read FOnToggle write SetOnToggle;
   end;
 
   TNgMemo = class(TNgControl)
@@ -993,6 +1040,10 @@ end;
 procedure TNgControl.DoValueChange(AValue: Integer);
 begin
   DoChange;
+end;
+
+procedure TNgControl.DoToggle(ANodeId: Integer; AExpanded: Boolean);
+begin
 end;
 
 procedure TNgControl.DoScroll(AX, AY, AMaxX, AMaxY: Integer);
@@ -1710,6 +1761,151 @@ procedure TNgListBox.DoValueChange(AValue: Integer);
 begin
   if Assigned(FOnChange) then
     FOnChange(Self, AValue);
+end;
+
+{ ---------- TNgTree ---------- }
+
+constructor TNgTree.Create(AParent: TNgControl);
+begin
+  FColor := $2C332FFF;
+  FBorder := True;
+  FFontName := 'Segoe UI';
+  FFontSize := 16;
+  FFontColor := $CCCCCCFF;
+  FBold := False;
+  FOnChange := nil;
+  FOnToggle := nil;
+  inherited Create(AParent);
+  SetColor(FColor);
+  SetBorder(FBorder);
+  SetFontName(FFontName);
+  SetFontSize(FFontSize);
+  SetFontColor(FFontColor);
+  SetBold(FBold);
+end;
+
+function TNgTree.CreateNative(AParentHandle: TnglNode): TnglNode;
+begin
+  Result := ngl_create_tree(AParentHandle);
+end;
+
+function TNgTree.AddNode(const AText: string; AParentId: Integer;
+  AExpanded: Boolean): Integer;
+var
+  U: UTF8String;
+begin
+  if FHandle = 0 then Exit(-1);
+  U := UTF8Encode(AText);
+  Result := ngl_tree_add_node(FHandle, AParentId, PAnsiChar(U), Ord(AExpanded));
+end;
+
+procedure TNgTree.RemoveNode(ANodeId: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_tree_remove_node(FHandle, ANodeId);
+end;
+
+procedure TNgTree.ClearNodes;
+begin
+  if FHandle <> 0 then
+    ngl_tree_clear(FHandle);
+end;
+
+procedure TNgTree.SetNodeText(ANodeId: Integer; const AText: string);
+var
+  U: UTF8String;
+begin
+  if FHandle = 0 then Exit;
+  U := UTF8Encode(AText);
+  ngl_tree_set_node_text(FHandle, ANodeId, PAnsiChar(U));
+end;
+
+procedure TNgTree.SetExpanded(ANodeId: Integer; AExpanded: Boolean);
+begin
+  if FHandle <> 0 then
+    ngl_tree_set_expanded(FHandle, ANodeId, Ord(AExpanded));
+end;
+
+function TNgTree.GetExpanded(ANodeId: Integer): Boolean;
+begin
+  Result := (FHandle <> 0) and (ngl_tree_get_expanded(FHandle, ANodeId) <> 0);
+end;
+
+procedure TNgTree.SetSelectedNode(AValue: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_set_index(FHandle, AValue);
+end;
+
+function TNgTree.GetSelectedNode: Integer;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_index(FHandle)
+  else
+    Result := -1;
+end;
+
+procedure TNgTree.SetColor(AValue: TNgColor);
+begin
+  FColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_color(FHandle, FColor);
+end;
+
+procedure TNgTree.SetBorder(AValue: Boolean);
+begin
+  FBorder := AValue;
+  if FHandle <> 0 then
+    ngl_set_border(FHandle, Ord(FBorder));
+end;
+
+procedure TNgTree.SetFontName(const AValue: string);
+begin
+  FFontName := AValue;
+  SetNativeFontName(FHandle, FFontName);
+end;
+
+procedure TNgTree.SetFontSize(AValue: Integer);
+begin
+  FFontSize := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_height(FHandle, Max(1, FFontSize + 2));
+end;
+
+procedure TNgTree.SetFontColor(AValue: TNgColor);
+begin
+  FFontColor := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_color(FHandle, FFontColor);
+end;
+
+procedure TNgTree.SetBold(AValue: Boolean);
+begin
+  FBold := AValue;
+  if FHandle <> 0 then
+    ngl_set_font_style(FHandle, Ord(FBold));
+end;
+
+procedure TNgTree.SetOnChange(AValue: TNgChangeEvent);
+begin
+  FOnChange := AValue;
+end;
+
+procedure TNgTree.SetOnToggle(AValue: TNgToggleEvent);
+begin
+  FOnToggle := AValue;
+end;
+
+procedure TNgTree.DoValueChange(AValue: Integer);
+begin
+  if Assigned(FOnChange) then
+    FOnChange(Self, AValue);
+end;
+
+procedure TNgTree.DoToggle(ANodeId: Integer; AExpanded: Boolean);
+begin
+  if Assigned(FOnToggle) then
+    FOnToggle(Self, ANodeId, AExpanded);
 end;
 
 { ---------- TNgMemo ---------- }
@@ -2562,6 +2758,12 @@ begin
           C := ControlByHandle(Ev.Node);
           if C <> nil then
             C.DoValueChange(Ev.Button);
+        end;
+      NGL_EVT_TOGGLE:
+        begin
+          C := ControlByHandle(Ev.Node);
+          if C <> nil then
+            C.DoToggle(Ev.Button, Ev.Down <> 0);
         end;
       NGL_EVT_SCROLL:
         begin

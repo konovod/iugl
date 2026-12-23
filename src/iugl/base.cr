@@ -583,6 +583,10 @@ module GUI
           text = String.new(raw.text.to_unsafe, len)
           h.call(IUGL::ChangeEvent.new(raw.type, raw.button, text))
         end
+      when IUGL::RawEventType::Toggle
+        if comp.is_a?(Tree) && (h = comp.on_toggle)
+          h.call(IUGL::ToggleEvent.new(raw.type, raw.button, raw.down != 0))
+        end
       when IUGL::RawEventType::MouseButton
         if h = comp.on_mouse_button
           h.call(IUGL::MouseButtonEvent.new(raw.type, raw.x, raw.y, raw.button, raw.down != 0))

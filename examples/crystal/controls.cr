@@ -4,6 +4,7 @@ require "iugl"
 #   crystal run examples/crystal/controls.cr
 class ControlsForm < GUI::Form
   def gui
+    tree_built = false
     on_render do
       panel(x: 0, y: 0, width: 1100, height: 760, color: 0x20252BFF_u32, border: false) do
         button(text: "Button", x: 30, y: 30, width: 140, height: 40)
@@ -11,6 +12,17 @@ class ControlsForm < GUI::Form
         listbox(items: "One\nTwo\nThree", index: 1, x: 30, y: 140, width: 220, height: 120)
         slider(value: 65, x: 300, y: 40, width: 220, height: 32)
         progressbar(value: 40, x: 300, y: 100, width: 220, height: 24)
+        tree(x: 780, y: 30, width: 280, height: 190) do |tree|
+          unless tree_built
+            root = tree.add_node("Проект", expanded: true)
+            src = tree.add_node("src", parent: root, expanded: true)
+            tree.add_node("main.cr", parent: src)
+            tree.add_node("ui.cr", parent: src)
+            tree.add_node("README.md", parent: root)
+            tree.selected = src
+            tree_built = true
+          end
+        end
 
         scroll(x: 30, y: 300, width: 400, height: 120, border: true) do
           flow(border: true) do

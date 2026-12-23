@@ -92,7 +92,7 @@ module GUI
     end
   end
 
-  {% for typ in %i(Button Edit Label Panel Scroll Flow Slider ProgressBar CheckBox Memo ListBox ComboBox GLPanel Pages Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Picture ImageButton ImageCheckBox) %}
+  {% for typ in %i(Button Edit Label Panel Scroll Flow Slider ProgressBar CheckBox Memo ListBox Tree ComboBox GLPanel Pages Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Picture ImageButton ImageCheckBox) %}
     class Customizable
       def {{typ.downcase.id}}(def_value, **args, &)
         {{typ.id}}.show(def_value, **args) do |x|
@@ -422,6 +422,59 @@ module GUI
 
     def items=(values : Array(String))
       self.items = values.join("\n")
+    end
+  end
+
+  class Tree < Component
+    include Skinnable
+    include TreeSkin
+
+    gui_property font_name : String = "default"
+    gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
+    gui_property font_color : UInt32 = 0
+    gui_property font_style : IUGL::FontStyle = IUGL::FontStyle::None
+    gui_property selected : Int32 = -1, active: true, internal: index
+    gui_property border : Bool = true
+    gui_property color : UInt32 = 0x2C332F
+
+    gui_event Toggle, on_toggle
+
+    # :nodoc:
+    def create_handle(parent) : IUGL::MyComponent
+      IUGL.create_tree parent.not_nil!.handle
+    end
+
+    protected def default_width : Int32
+      parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
+
+    protected def default_height : Int32
+      160
+    end
+
+    def add_node(text : String, parent : Int32 = -1, expanded : Bool = false) : Int32
+      return -1 if handle == 0
+      IUGL.tree_add_node(handle, text, parent, expanded)
+    end
+
+    def remove_node(node_id : Int32)
+      IUGL.tree_remove_node(handle, node_id) if handle != 0
+    end
+
+    def clear_nodes
+      IUGL.tree_clear(handle) if handle != 0
+    end
+
+    def set_node_text(node_id : Int32, text : String)
+      IUGL.tree_set_node_text(handle, node_id, text) if handle != 0
+    end
+
+    def set_expanded(node_id : Int32, expanded : Bool)
+      IUGL.tree_set_expanded(handle, node_id, expanded) if handle != 0
+    end
+
+    def expanded?(node_id : Int32) : Bool
+      handle != 0 && IUGL.tree_get_expanded(handle, node_id)
     end
   end
 

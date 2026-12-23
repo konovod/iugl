@@ -196,6 +196,67 @@ describe "new controls" do
   end
 end
 
+describe "Tree" do
+  it "stores hierarchy, expands hidden selections and keeps node ids stable" do
+    form = controls_form
+    host = form.host.not_nil!
+    tree = GUI::Tree.new(host, width: 240, height: 180)
+
+    root = tree.add_node("Root")
+    child = tree.add_node("Child", parent: root)
+    sibling = tree.add_node("Sibling", parent: root)
+    other = tree.add_node("Other")
+    root.should eq(0)
+    child.should eq(1)
+    sibling.should eq(2)
+    other.should eq(3)
+    tree.expanded?(root).should be_false
+
+    tree.set_expanded(root, true)
+    tree.expanded?(root).should be_true
+    tree.selected = child
+    GUI.apply_updates
+    tree.selected.should eq(child)
+    IUGL.get_index(tree.handle).should eq(child)
+
+    tree.set_expanded(root, false)
+    tree.selected = sibling
+    GUI.apply_updates
+    tree.expanded?(root).should be_true
+    tree.selected.should eq(sibling)
+
+    tree.remove_node(child)
+    tree.remove_node(child)
+    tree.selected.should eq(sibling)
+    tree.add_node("New").should eq(4)
+
+    tree.selected = 999
+    GUI.apply_updates
+    tree.selected.should eq(-1)
+
+    tree.selected = sibling
+    GUI.apply_updates
+    tree.remove_node(root)
+    tree.selected.should eq(-1)
+    tree.add_node("After").should eq(5)
+
+    tree.clear_nodes
+    tree.selected.should eq(-1)
+    tree.expanded?(root).should be_false
+    tree.add_node("Fresh").should eq(0)
+  end
+
+  it "exposes Tree skin parts" do
+    form = controls_form
+    host = form.host.not_nil!
+    img = GUI::Image.new(11)
+    tree = GUI::Tree.new(host)
+    tree.set_skin_image(:row_selected, img)
+    tree.skin_image_id(:row_selected).should eq(11)
+    expect_raises(ArgumentError) { tree.set_skin_image(:nope, img) }
+  end
+end
+
 describe "Memo, ComboBox and Pages" do
   it "creates Memo and scrolls long multiline text" do
     form = controls_form

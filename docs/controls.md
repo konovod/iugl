@@ -108,6 +108,32 @@
   видимая (или `-1`). Вкладки не переносятся; при нехватке ширины подписи
   обрезаются.
 
+## Tree
+
+- Иерархический список с собственными данными; узлы не являются дочерними
+  контролами. Узел адресуется стабильным `node_id >= 0`; `-1` — нет выбора или
+  нет родителя. id не переиспользуются после удаления до `clear`.
+- C ABI: `ngl_create_tree`, `ngl_tree_add_node(tree, parent_id, text, expanded)`
+  возвращает id, `ngl_tree_remove_node` удаляет поддерево, `ngl_tree_clear`,
+  `ngl_tree_set_node_text`, `ngl_tree_set_expanded`, `ngl_tree_get_expanded`.
+  Выбор задаётся существующими `ngl_set_index`/`ngl_get_index` и содержит
+  `node_id`, а не номер строки.
+- `expanded` можно задать до добавления детей. Узел с детьми получает стрелку
+  раскрытия; клик по стрелке переключает ветку и отправляет `NGL_EVT_TOGGLE`
+  (`node` — дерево, `button` — id, `down` — 1/0), не меняя выбор. Клик по
+  строке выбирает её и при изменении отправляет `Change` с id.
+- Программный выбор скрытого узла разворачивает предков и прокручивает строку
+  в viewport, без событий. Сворачивание не сбрасывает выбранного потомка: он
+  снова подсветится после раскрытия. Удаление выбранного поддерева сбрасывает
+  выбор в `-1`.
+- Отступ 16 px на уровень, высота строки `max(font_size + 8, 20)`, встроенная
+  вертикальная прокрутка колесом при переполнении. Рисуются только строки в
+  видимой области.
+- Crystal: `tree.add_node(text, parent: -1, expanded: false)`, `remove_node`,
+  `clear_nodes`, `set_node_text`, `set_expanded`, `expanded?`, активное свойство
+  `selected`, события `on_change` и `on_toggle` (`ToggleEvent#value`,
+  `ToggleEvent#expanded?`).
+
 ## Scroll
 
 - Наследник `Panel` (`border`, `color`, `click_through`), но с собственной
@@ -147,6 +173,7 @@ button.skin_image_id(:normal) # => индекс текстуры или -1
 | `Button` | `:normal`, `:hover`, `:pressed`, `:disabled` | `disabled → normal`; `pressed → hover → normal`; `hover → normal`; иначе встроенный вид. PNG — фон всей кнопки, текст рисуется поверх |
 | `CheckBox` | `:box`, `:box_hover`, `:box_pressed`, `:box_checked`, `:box_checked_hover`, `:box_checked_pressed`, `:box_disabled`, `:box_checked_disabled`, `:check` | checked-состояния → `box_checked → box`; disabled → обычному состоянию. `check` — оверлей поверх бокса; встроенная галочка рисуется, только если нет `check` и выбранный бокс не checked-часть |
 | `ListBox` | `:background`, `:row`, `:row_hover`, `:row_selected`, `:row_selected_hover`, `:row_disabled` | `row_selected_hover → row_selected → row`; `row_hover → row`; `row_disabled → row` |
+| `Tree` | `:background`, `:row`, `:row_hover`, `:row_selected`, `:row_selected_hover`, `:row_disabled` | как у `ListBox`; стрелка раскрытия рисуется встроенно |
 | `Flow` | `:background` | иначе прозрачный фон/рамка `border` |
 | `Slider` | `:track`, `:track_v`, `:fill`, `:fill_v`, `:thumb`, `:thumb_v`, `:thumb_hover`, `:thumb_hover_v`, `:thumb_pressed`, `:thumb_pressed_v`, `:thumb_disabled`, `:thumb_disabled_v` | вертикальный `_v` при отсутствии берёт базовую часть. `track`/`fill` растягиваются на весь rect, `fill` обрезается по значению; бегунок имеет размер исходника × `scale`, центрируется по оси значения |
 | `ProgressBar` | `:track`, `:track_v`, `:fill`, `:fill_v` | `_v` при отсутствии берёт базовую; `fill` рисуется на весь rect и обрезается до доли значения (снизу для вертикального) |
@@ -159,11 +186,12 @@ button.skin_image_id(:normal) # => индекс текстуры или -1
 
 - Новые контролы управляются мышью; клавиатурного фокуса, Tab/Space/стрелок
   для них пока нет. `Memo` — только чтение; `ComboBox` и `Pages` не имеют
-  клавиатурной навигации (`Esc` только закрывает выпадающий список).
+  клавиатурной навигации (`Esc` только закрывает выпадающий список). `Tree`
+  не имеет клавиатуры, перестановки узлов, иконок и множественного выбора.
 - `GLPanel`/произвольная отрисовка сырыми GL-вызовами не реализованы: ядро
   рисует всё общим батчером.
-- Прокрутка есть у `Scroll`, `Memo` и `ListBox`; `Flow` и `Panel` её не имеют.
-  `ListBox` без горизонтальной прокрутки и без виртуализации строк.
+- Прокрутка есть у `Scroll`, `Memo`, `ListBox` и `Tree`; `Flow` и `Panel` её не имеют.
+  `ListBox` и `Tree` без горизонтальной прокрутки и без виртуализации строк.
 - PNG-скины не поворачиваются: для вертикальных `Slider`/`ProgressBar`
   предусмотрены отдельные части `_v`. `Memo`, `ComboBox` и `Pages` рисуются
   встроенным стилем без PNG-скинов.

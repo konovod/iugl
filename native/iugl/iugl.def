@@ -7,6 +7,13 @@
 LIBRARY "IUGL.dll"
 EXPORTS
 ngl_get_part_image
+ngl_tree_get_expanded
+ngl_tree_set_expanded
+ngl_tree_set_node_text
+ngl_tree_clear
+ngl_tree_remove_node
+ngl_tree_add_node
+ngl_create_tree
 ngl_set_part_image
 ngl_set_scrollbar_image
 ngl_get_scroll_h

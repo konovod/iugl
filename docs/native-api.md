@@ -19,7 +19,7 @@ SDL2 + OpenGL 3.3 core (X11/XWayland или Wayland).
 ```text
 ngl_app_init / ngl_create_window / ngl_show_window / ngl_process / ngl_quit
 ngl_create_panel / ngl_create_label / ngl_create_picture / ngl_create_shape / ngl_create_edit
-ngl_create_button / ngl_create_checkbox / ngl_create_listbox / ngl_create_flow
+ngl_create_button / ngl_create_checkbox / ngl_create_listbox / ngl_create_tree / ngl_create_flow
 ngl_create_slider / ngl_create_progressbar / ngl_create_scroll
 ngl_create_memo / ngl_create_combobox / ngl_create_pages / ngl_pages_add_page
 ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
@@ -114,7 +114,8 @@ Crystal-обёртка (`src/iugl/base.cr`) преобразует сырые с
 `GUI::Form`/`Panel`/`Scroll`/`Flow`/`Label`/`Button`/`CheckBox`/`ListBox`/
 `Slider`/`ProgressBar`/`Picture`/`Edit`/`Rect`/`Memo`/`ComboBox`/`Pages`.
 Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
-`ProgressBar`, `Scroll`, `Memo`, `ComboBox`, `Pages`; `GLPanel` и прямой
+`ProgressBar`, `Scroll`, `Memo`, `ComboBox`, `Pages`
+реализованы; `GLPanel` и прямой
 OpenGL-колбэк не реализованы.
 
 Прокручивается только `Scroll` (`ngl_create_scroll`): режим, ширина, размер
@@ -127,6 +128,16 @@ OpenGL-колбэк не реализованы.
 значение в `button` события (`CheckBox` — 0/1, `ListBox` — индекс, `Slider` —
 0..100). `ngl_set_button_pressed` задаёт программное pressed-состояние кнопки
 (независимо от мыши и без события), `ngl_get_button_pressed` читает его.
+
+`Tree` хранит иерархию в самом контроле: `ngl_create_tree`,
+`ngl_tree_add_node(tree, parent_id, text, expanded) -> node_id`,
+`ngl_tree_remove_node`, `ngl_tree_clear`, `ngl_tree_set_node_text`,
+`ngl_tree_set_expanded`, `ngl_tree_get_expanded`. `-1` в `parent_id` — корень,
+в `ngl_set_index`/`ngl_get_index` — отсутствие выбора. Выбор хранит стабильный
+`node_id`, а не номер видимой строки. Пользовательский выбор шлёт `Change` с id;
+переключение стрелки — `NGL_EVT_TOGGLE = 11` (`node` — дерево, `button` — id,
+`down` — 1 раскрыт / 0 свёрнут). Части скинов — `NGL_TREE_PART_*`, значения
+совпадают с `NGL_LISTBOX_PART_*`; стрелка встроенная.
 
 Скины новых контролов задаются `ngl_set_part_image(node, part, image_id,
 l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера частей и цепочки

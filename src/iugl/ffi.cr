@@ -85,6 +85,7 @@ module IUGL
     Resize       =  8
     CloseRequest =  9
     Scroll       = 10
+    Toggle       = 11
   end
 
   # Skin part ids (see native/iugl/include/iugl.h).
@@ -109,6 +110,13 @@ module IUGL
   LISTBOX_PART_ROW_SELECTED       = 3
   LISTBOX_PART_ROW_SELECTED_HOVER = 4
   LISTBOX_PART_ROW_DISABLED       = 5
+
+  TREE_PART_BACKGROUND         = 0
+  TREE_PART_ROW                = 1
+  TREE_PART_ROW_HOVER          = 2
+  TREE_PART_ROW_SELECTED       = 3
+  TREE_PART_ROW_SELECTED_HOVER = 4
+  TREE_PART_ROW_DISABLED       = 5
 
   FLOW_PART_BACKGROUND = 0
 
@@ -175,6 +183,19 @@ module IUGL
     getter text : String
 
     def initialize(@typ : Int32, @value : Int32, @text : String)
+    end
+  end
+
+  struct ToggleEvent
+    getter typ : Int32
+    getter value : Int32
+    getter expanded : Bool
+
+    def initialize(@typ : Int32, @value : Int32, @expanded : Bool)
+    end
+
+    def expanded? : Bool
+      @expanded
     end
   end
 
@@ -335,6 +356,13 @@ lib LibIUGL
   fun set_part_image = ngl_set_part_image(c : MyComponent, part : Int32, image_id : Int32, l : Int32, t : Int32, r : Int32, b : Int32, scale : Float32)
   fun get_part_image = ngl_get_part_image(c : MyComponent, part : Int32) : Int32
 
+  fun tree_add_node = ngl_tree_add_node(c : MyComponent, parent_id : Int32, text : UInt8*, expanded : Int32) : Int32
+  fun tree_remove_node = ngl_tree_remove_node(c : MyComponent, node_id : Int32)
+  fun tree_clear = ngl_tree_clear(c : MyComponent)
+  fun tree_set_node_text = ngl_tree_set_node_text(c : MyComponent, node_id : Int32, text : UInt8*)
+  fun tree_set_expanded = ngl_tree_set_expanded(c : MyComponent, node_id : Int32, expanded : Int32)
+  fun tree_get_expanded = ngl_tree_get_expanded(c : MyComponent, node_id : Int32) : Int32
+
   fun create_label = ngl_create_label(w : MyWindow) : MyComponent
   fun create_edit = ngl_create_edit(w : MyWindow) : MyComponent
   fun create_panel = ngl_create_panel(w : MyWindow) : MyComponent
@@ -343,6 +371,7 @@ lib LibIUGL
   fun create_button = ngl_create_button(w : MyWindow) : MyComponent
   fun create_checkbox = ngl_create_checkbox(w : MyWindow) : MyComponent
   fun create_listbox = ngl_create_listbox(w : MyWindow) : MyComponent
+  fun create_tree = ngl_create_tree(w : MyWindow) : MyComponent
   fun create_flow = ngl_create_flow(w : MyWindow) : MyComponent
   fun create_slider = ngl_create_slider(w : MyWindow) : MyComponent
   fun create_progressbar = ngl_create_progressbar(w : MyWindow) : MyComponent
@@ -791,6 +820,35 @@ module IUGL
 
   def self.create_listbox(w : MyWindow) : MyComponent
     LibIUGL.create_listbox(w)
+  end
+
+  def self.create_tree(w : MyWindow) : MyComponent
+    LibIUGL.create_tree(w)
+  end
+
+  def self.tree_add_node(c : MyComponent, text : String, parent_id : Int32 = -1,
+                         expanded : Bool = false) : Int32
+    LibIUGL.tree_add_node(c, parent_id, text.to_unsafe, expanded ? 1 : 0)
+  end
+
+  def self.tree_remove_node(c : MyComponent, node_id : Int32)
+    LibIUGL.tree_remove_node(c, node_id)
+  end
+
+  def self.tree_clear(c : MyComponent)
+    LibIUGL.tree_clear(c)
+  end
+
+  def self.tree_set_node_text(c : MyComponent, node_id : Int32, text : String)
+    LibIUGL.tree_set_node_text(c, node_id, text.to_unsafe)
+  end
+
+  def self.tree_set_expanded(c : MyComponent, node_id : Int32, expanded : Bool)
+    LibIUGL.tree_set_expanded(c, node_id, expanded ? 1 : 0)
+  end
+
+  def self.tree_get_expanded(c : MyComponent, node_id : Int32) : Bool
+    LibIUGL.tree_get_expanded(c, node_id) != 0
   end
 
   def self.create_flow(w : MyWindow) : MyComponent

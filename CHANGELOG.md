@@ -1,5 +1,18 @@
 ## 2026-12-23
 
+### Компонент Tree
+
+- Native и Crystal DSL: иерархический `Tree` с раскрытием/сворачиванием,
+  стабильными `node_id`, выбором, встроенной прокруткой и PNG-скинами строк;
+  `Change` несёт id выбранного узла, новое событие `Toggle` — id и состояние.
+- ABI: `ngl_create_tree`, `ngl_tree_add_node`, `ngl_tree_remove_node`,
+  `ngl_tree_clear`, `ngl_tree_set_node_text`, `ngl_tree_set_expanded`,
+  `ngl_tree_get_expanded`; `ngl_set_index`/`ngl_get_index` работают с id узла.
+- Pascal-обёртка: `TNgTree` с `AddNode`/`RemoveNode`/`ClearNodes`,
+  `SelectedNode`, `OnChange` и `OnToggle`.
+- Добавлены `spec/controls_spec.cr`-проверки дерева, пример в `controls.cr`,
+  Pascal smoke и документация.
+
 ### Переименование в IUGL
 
 - Библиотека, каталоги исходников, заголовок, модули Crystal/Pascal, скрипты и
@@ -379,3 +392,9 @@ linux input smoke failed (11)
 # Библиотека теперь называется IUGL, соответственно убрать упоминания `nono` отовсюду. API можно оста…
 
 Библиотека теперь называется IUGL, соответственно убрать упоминания `nono` отовсюду. API можно оставить с префиксом ngl чтобы не переделывать.
+
+## 2026-12-23
+
+# продумать API и добавить компонент Дерево (tree). Похоже на listbox, но список древовидный, можно р…
+
+нужно продумать API и добавить компонент Дерево (tree). Похоже на listbox, но список древовидный, можно разворачивать и сворачивать узлы. Постараемся обойтись минимальным (но достаточным) числом функций API.
