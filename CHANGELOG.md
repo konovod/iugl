@@ -1,5 +1,12 @@
 ## 2026-12-23
 
+### Linux CI: зависимость Crystal от Boehm GC
+
+- В Linux-job CI добавлен `libgc-dev`: `install-crystal` не устанавливает
+  библиотеку разработки Boehm GC, без которой линковка Crystal-программ
+  падает с `cannot find -lgc`.
+- Зависимость описана в `docs/linux.md`, `docs/build.md` и `README.md`.
+
 ### Контролы Button/CheckBox/ListBox/Flow/Slider/ProgressBar, Scroll и PNG-скины
 
 - Native-ядро: новые узлы `nkButton`, `nkCheckBox`, `nkListBox`, `nkFlow`,
@@ -215,4 +222,45 @@ Windows CI теперь проходит, а вот Linux падает:
 Run bash tools/test.sh
 tools/test.sh: line 8: /home/runner/work/iugl/iugl/tools/build.sh: Permission denied
 Error: Process completed with exit code 126
+```
+
+## 2026-12-23
+
+# Linux CI падает с новой ошибкой
+
+Linux CI падает с новой ошибкой:
+```
+Run bash tools/test.sh
+building libnonogl.so with fpc ...
+Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Linux for x86-64
+Compiling /home/runner/work/iugl/iugl/native/nonogl/nonogl.lpr
+Compiling ./native/nonogl/src/ngl_core.pas
+Compiling ./native/nonogl/src/uTheme.pas
+Compiling ./native/nonogl/src/uGL.pas
+Compiling ./native/nonogl/src/uSDL2.pas
+Compiling ./native/nonogl/src/uRender.pas
+Compiling ./native/nonogl/src/uTexture.pas
+Compiling ./native/nonogl/src/uPlatformSDL.pas
+uPlatformSDL.pas(144,3) Note: Local variable "idx" not used
+uPlatformSDL.pas(62,3) Note: Local variable "HandCursor" is assigned but never used
+Compiling ./native/nonogl/src/uFontLinux.pas
+Compiling ./native/nonogl/src/uFontConfig.pas
+Compiling ./native/nonogl/src/uDialogsGTK.pas
+ngl_core.pas(965,7) Note: Local variable "cr" not used
+ngl_core.pas(966,11) Note: Local variable "tp" not used
+ngl_core.pas(966,15) Note: Local variable "tl" not used
+ngl_core.pas(966,19) Note: Local variable "trv" not used
+ngl_core.pas(1612,12) Note: Local variable "prefix" not used
+ngl_core.pas(1660,7) Note: Local variable "y1" is assigned but never used
+ngl_core.pas(1660,27) Note: Local variable "x4" is assigned but never used
+Linking /home/runner/work/iugl/iugl/build/native-linux/libnonogl.so
+6621 lines compiled, 0.3 sec
+9 note(s) issued
+library: /home/runner/work/iugl/iugl/bin/libnonogl.so
+/usr/bin/x86_64-linux-gnu-ld.bfd: cannot find -lgc (this usually means you need to install the development package for libgc): No such file or directory
+collect2: error: ld returned 1 exit status
+Error: execution of command failed with exit status 1: cc "${@}" -o /home/runner/.cache/crystal/crystal-run-spec.tmp  -rdynamic -L/home/runner/work/iugl/iugl/bin -lnonogl -lpcre2-8 -lm -lgc -lpthread -lpthread -ldl
+Error: Process completed with exit code 1.
 ```

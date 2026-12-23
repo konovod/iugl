@@ -14,6 +14,7 @@
 | Fontconfig (`libfontconfig1-dev`) | подбор шрифта по семейству и начертанию |
 | OpenGL 3.3 core (Mesa/драйвер) | отрисовка; SDL загружает GL через GLX или EGL |
 | Crystal 1.22.3 | спеки и пример на Crystal (для сборки библиотеки не нужен) |
+| Boehm GC (`libgc-dev`) | линковка Crystal-программ (`-lgc`); нужен для спек и примеров, но не для `libnonogl.so`. `install-crystal` его не ставит |
 
 `tools/build.sh` линкует `libnonogl.so` с `SDL2`, `gtk-3`, `glib-2.0`,
 `gobject-2.0`, `freetype`, `fontconfig`. Сторонних Crystal-shards нет.

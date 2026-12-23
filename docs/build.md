@@ -19,6 +19,7 @@
 | --- | --- |
 | Дистрибутив | x86_64 Linux (проверка на Ubuntu 24.04) |
 | Crystal | 1.22.3 (только для `src/`, спек и примера) |
+| Boehm GC | `libgc-dev` для линковки Crystal-программ (`-lgc`); `install-crystal` его не ставит |
 | Free Pascal | 3.2.2 (`fpc`, штатные `freetypeh`, `GL`, `GLExt`, `fpimage`) |
 | Окно/OpenGL | SDL2 >= 2.0.10 (`libsdl2-dev`), OpenGL 3.3 core (Mesa/драйвер) |
 | Диалоги | GTK3 (`libgtk-3-dev`, `glib-2.0`, `gobject-2.0`) |

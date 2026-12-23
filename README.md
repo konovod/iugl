@@ -34,7 +34,8 @@ powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 `tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`.
 
 Linux x86_64: FPC 3.2.2, SDL2 (>= 2.0.10), GTK3, FreeType, Fontconfig.
-Для GUI-проверок — `xvfb-run`, `xdotool` и программный Mesa:
+Для Crystal-спек и примеров нужны Crystal 1.22.3 и `libgc-dev` (Boehm GC,
+линковка `-lgc`). Для GUI-проверок — `xvfb-run`, `xdotool` и программный Mesa:
 
 ```bash
 bash tools/build.sh
