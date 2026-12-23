@@ -10,6 +10,8 @@ $crystalDir = Split-Path -Parent $crystal
 $env:CRYSTAL_LIBRARY_PATH = "$bin;$(Join-Path $crystalDir 'lib')"
 $env:CRYSTAL_PATH = "$(Join-Path $root 'src');$(& $crystal env CRYSTAL_PATH)"
 $env:PATH = "$bin;$env:PATH"
+# The specs exercise retained tree state only; keep them off the GL/desktop path.
+$env:NONOGL_HEADLESS = '1'
 Push-Location $root
 try {
     & $crystal spec 'spec\reactive_spec.cr' 'spec\scroll_spec.cr' --no-color

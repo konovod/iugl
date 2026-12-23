@@ -185,6 +185,7 @@ lib NONOGL
   alias MyWindow = UInt64
 
   fun version = ngl_version : UInt8*
+  fun last_error = ngl_last_error : UInt8*
   fun app_init = ngl_app_init : Int32
   fun app_init_windowed = ngl_app_init_windowed(title : UInt8*, w : Int32, h : Int32, minw : Int32, minh : Int32) : Int32
   fun process = ngl_process

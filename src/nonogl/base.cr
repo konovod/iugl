@@ -19,6 +19,11 @@ module GUI
   # native queue carry node handles; the dispatcher resolves them here.
   BY_HANDLE = {} of UInt64 => Component
 
+  def self.native_error : String
+    msg = String.new(NONOGL.last_error)
+    msg.empty? ? "unknown native error" : msg
+  end
+
   FRAME_TIME = 1.0 / 60.0
 
   annotation GuiProperty
@@ -165,13 +170,14 @@ module GUI
     def initialize(@parent : Component?, **args)
       apply_args(**args)
       @handle = create_handle(@parent)
+      if @handle == 0
+        raise "failed to create native #{self.class}: #{GUI.native_error}"
+      end
       if par = @parent
         NONOGL.set_parent(handle, par.handle)
       end
-      if @handle != 0
-        GUI::BY_HANDLE[@handle] = self
-        NONOGL.set_visible(@handle, @visible)
-      end
+      GUI::BY_HANDLE[@handle] = self
+      NONOGL.set_visible(@handle, @visible)
     end
 
     def self.show(**args)
@@ -410,6 +416,9 @@ module GUI
 
     protected def actual_init
       @handle = create_handle(@parent)
+      if @handle == 0
+        raise "failed to create native window: #{GUI.native_error}"
+      end
       GUI::BY_HANDLE[@handle] = self
       call_gui(ShowingMode::Build)
     end

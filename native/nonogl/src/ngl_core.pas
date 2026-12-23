@@ -242,6 +242,7 @@ var
   CaretEpoch: QWord;
   CaretEnabled: Boolean = True;
   ContextReady: Boolean = False;
+  HeadlessMode: Boolean = False;
   EventQueue: array[0..EVENT_CAP - 1] of TNglEvent;
   EHead, ETail, ECount: Integer;
   Images: array of TImageRec;
@@ -1671,6 +1672,7 @@ var
 begin
   if checksum_ignored = nil then ;
   FreeImages;
+  if HeadlessMode or (not ContextReady) then Exit(0);
   if directory = nil then Exit(0);
   dir := string(AnsiString(directory));
   if not DirectoryExists(dir) then
@@ -1781,11 +1783,33 @@ begin
   Result := 0;
 end;
 
+function HeadlessRequested: Boolean;
+var
+  v: string;
+begin
+  v := GetEnvironmentVariable('NONOGL_HEADLESS');
+  Result := (v <> '') and (v <> '0');
+end;
+
 function ngl_create_window: TNodeHandle; cdecl;
+var
+  initErr: string;
 begin
   if WindowNode <> nil then Exit(WindowNode.Id);
-  if not ContextReady then
-    if ngl_app_init <> 0 then Exit(0);
+  if not ContextReady and not HeadlessMode then
+  begin
+    if HeadlessRequested then
+      HeadlessMode := True
+    else if ngl_app_init <> 0 then
+    begin
+      initErr := string(LastError);
+      PlatformShutdown;
+      HeadlessMode := True;
+      LastError := initErr;
+    end;
+  end;
+  if StartW <= 0 then StartW := SCREEN_W;
+  if StartH <= 0 then StartH := SCREEN_H;
   WindowNode := NewNode(nil, nkWindow);
   if StartW > 0 then WindowNode.W := StartW else WindowNode.W := SCREEN_W;
   if StartH > 0 then WindowNode.H := StartH else WindowNode.H := SCREEN_H;
@@ -1835,6 +1859,7 @@ end;
 procedure ngl_process; cdecl;
 begin
   if WindowNode = nil then Exit;
+  if HeadlessMode or (not ContextReady) then Exit;
   PlatformPump;
   ProcessRawEvents;
   RenderFrame;
@@ -2197,6 +2222,11 @@ var
 begin
   Result := 0;
   if (WindowNode = nil) or (path = nil) then Exit;
+  if HeadlessMode or (not ContextReady) then
+  begin
+    LastError := 'capture unavailable in headless mode';
+    Exit;
+  end;
   fileName := string(AnsiString(path));
   RenderFrame;
   W := WindowNode.W; H := WindowNode.H;
@@ -2262,6 +2292,7 @@ var
 begin
   Result := -1;
   if path = nil then Exit;
+  if HeadlessMode or (not ContextReady) then Exit;
   p := string(AnsiString(path));
   tex := TexLoadEx(p, w, h);
   if tex = 0 then Exit;
@@ -2279,7 +2310,7 @@ var
 begin
   if (image_id < 0) or (image_id >= Length(Images)) then Exit;
   tex := Images[image_id].Tex;
-  if tex <> 0 then
+  if (tex <> 0) and not HeadlessMode and ContextReady then
     glDeleteTextures(1, @tex);
   Images[image_id].Tex := 0;
 end;
@@ -2338,6 +2369,7 @@ var
 begin
   Result := 0;
   if WindowNode = nil then Exit;
+  if HeadlessMode or (not ContextReady) then Exit;
   had := PlatformPump;
   ProcessRawEvents;
   if had or (ECount > 0) or RenderRequested then
