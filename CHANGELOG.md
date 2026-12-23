@@ -205,3 +205,14 @@ Error: Process completed with exit code 1.
 # давай добавим недостающие контролы. Начнем с простых - Button, CheckBox, ListBox, Scroll (или он по…
 
 давай добавим недостающие контролы. Начнем с простых - Button, CheckBox, ListBox, Scroll (или он потерял смысл т.к. теперь это умеет panel?), Flow, Slider, ProgressBar. Дать возможность кастомизировать их вид с помощью png ассетов.
+
+## 2026-12-23
+
+# Windows CI теперь проходит, а вот Linux падает
+
+Windows CI теперь проходит, а вот Linux падает:
+```
+Run bash tools/test.sh
+tools/test.sh: line 8: /home/runner/work/iugl/iugl/tools/build.sh: Permission denied
+Error: Process completed with exit code 126
+```
