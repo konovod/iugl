@@ -1,8 +1,9 @@
 # iugl
 
 Декларативная GUI-библиотека на чистом OpenGL 3.3 core: нативное ядро
-`nonogl.dll` на Free Pascal и высокоуровневые обёртки для Crystal и Pascal.
-Работает без LCL, Lazarus-пакетов, Qt и других GUI-фреймворков.
+`nonogl` на Free Pascal (Windows DLL и Linux `.so`) и высокоуровневые обёртки
+для Crystal и Pascal. Работает без LCL, Lazarus-пакетов, Qt и других
+GUI-фреймворков.
 
 Лицензия: GPL-3.0-or-later (см. `LICENSE`).
 
@@ -10,9 +11,9 @@
 
 | Путь | Что это |
 | --- | --- |
-| `native/nonogl/` | Нативное ядро: Win32 + WGL, дерево узлов, hit-test, события, GL-батчер, GDI-атрибут текста, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/nonogl.h`. |
+| `native/nonogl/` | Нативное ядро: Win32 + WGL (Windows) и SDL2 + OpenGL + GTK3 (Linux), дерево узлов, hit-test, события, GL-батчер, текст GDI/FreeType, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/nonogl.h`. |
 | `src/nonogl/` | Crystal-биндинг `NONOGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Label`, `Picture`, `Edit`, фигуры, события, скролл). Точка входа — `src/nonogl.cr`. |
-| `pascal/nonogl/` | Pascal-обёртка `nonogl_api.pas` + `nonogl_ui.pas` поверх `nonogl.dll` без LCL. |
+| `pascal/nonogl/` | Pascal-обёртка `nonogl_api.pas` + `nonogl_ui.pas` поверх `nonogl` без LCL. |
 | `examples/` | Минимальные примеры на Crystal и Pascal. |
 | `spec/` | Headless-спеки Crystal-рантайма. |
 | `docs/` | Архитектура, C ABI, реактивная модель, скролл, Pascal-обёртка, сборка. |
@@ -20,10 +21,9 @@
 
 ## Сборка
 
-Требования: Windows 11 x64, Crystal 1.22.3, Free Pascal 3.2.2 (x86_64-win64),
+Windows: Windows 11 x64, Crystal 1.22.3, Free Pascal 3.2.2 (x86_64-win64),
 `gendef.exe` и `dlltool.exe` из mingw (или MSVC `lib.exe`) в `PATH`.
-Пути к тулчейну можно задать через `LAZARUS_DIR`/`MINGW_DIR` или параметры
-скриптов:
+Пути к тулчейну можно задать через `LAZARUS_DIR`/`MINGW_DIR`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
@@ -32,12 +32,23 @@ powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 ```
 
 `tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`.
-`tools\test.ps1` запускает Crystal-спеки и Pascal smoke-тест.
+
+Linux x86_64: FPC 3.2.2, SDL2 (>= 2.0.10), GTK3, FreeType, Fontconfig.
+Для GUI-проверок — `xvfb-run`, `xdotool` и программный Mesa:
+
+```bash
+bash tools/build.sh
+bash tools/test.sh
+```
+
+`tools/build.sh` собирает `bin/libnonogl.so`; подробности и зависимости —
+в [`docs/linux.md`](docs/linux.md).
 
 ## Использование из Crystal
 
 В проекте-потребителе добавьте `iugl\src` в `CRYSTAL_PATH`, а `iugl\bin` в
-`CRYSTAL_LIBRARY_PATH` (и `PATH` для `nonogl.dll`), затем:
+`CRYSTAL_LIBRARY_PATH` (на Windows также `PATH` для `nonogl.dll`, на Linux —
+`LD_LIBRARY_PATH` для `libnonogl.so`), затем:
 
 ```crystal
 require "nonogl"
@@ -59,7 +70,8 @@ GUI.run(HelloForm.new(text: "hello", width: 640, height: 480))
 ## Использование из Pascal
 
 Добавьте `iugl\pascal\nonogl` в путь поиска модулей FPC (`-Fu`), положите
-`nonogl.dll` рядом с `.exe` и подключайте `nonogl_ui`:
+`nonogl.dll` рядом с `.exe` (на Linux — `libnonogl.so` в `LD_LIBRARY_PATH` или
+`-Fl iugl/bin`) и подключайте `nonogl_ui`:
 
 ```pascal
 uses SysUtils, nonogl_ui;
@@ -73,3 +85,4 @@ uses SysUtils, nonogl_ui;
 - [`docs/scroll.md`](docs/scroll.md) — прокрутка панелей.
 - [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) — Pascal-обёртка.
 - [`docs/build.md`](docs/build.md) — сборка и проверки.
+- [`docs/linux.md`](docs/linux.md) — Linux-бэкенд: зависимости, SDL2/GTK3/FreeType и ограничения.

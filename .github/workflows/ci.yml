@@ -42,3 +42,29 @@ jobs:
           path: |
             bin/nonogl.dll
             bin/nonogl.lib
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22.3
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            fpc libsdl2-dev libgtk-3-dev libfreetype-dev libfontconfig1-dev \
+            libgl1-mesa-dev libgl1-mesa-dri xvfb xdotool fonts-dejavu-core
+
+      - name: Build and test
+        run: bash tools/test.sh
+
+      - name: Upload library artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: iugl-linux-x86_64
+          path: bin/libnonogl.so

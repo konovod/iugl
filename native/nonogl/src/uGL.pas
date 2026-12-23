@@ -20,6 +20,78 @@ function GLProgram(const VS, FS: string; out Prog: GLuint; out Log: string): Boo
 
 implementation
 
+{$IFDEF LINUX}
+uses
+  uSDL2;
+
+function GetGLProc(const Name: PAnsiChar): Pointer;
+begin
+  Result := SDL_GL_GetProcAddress(Name);
+end;
+
+function GLLoad: Boolean;
+var
+  ok: Boolean;
+  p: Pointer;
+begin
+  ok := True;
+
+  { OpenGL 1.1 entry points (FPC GL unit already loaded libGL, but under
+    SDL/EGL or GLVND we route them through SDL_GL_GetProcAddress too). }
+  p := GetGLProc('glClear');             if p <> nil then @glClear := p else ok := False;
+  p := GetGLProc('glClearColor');        if p <> nil then @glClearColor := p else ok := False;
+  p := GetGLProc('glViewport');          if p <> nil then @glViewport := p else ok := False;
+  p := GetGLProc('glEnable');            if p <> nil then @glEnable := p else ok := False;
+  p := GetGLProc('glDisable');           if p <> nil then @glDisable := p else ok := False;
+  p := GetGLProc('glBlendFunc');         if p <> nil then @glBlendFunc := p else ok := False;
+  p := GetGLProc('glDrawArrays');        if p <> nil then @glDrawArrays := p else ok := False;
+  p := GetGLProc('glGenTextures');       if p <> nil then @glGenTextures := p else ok := False;
+  p := GetGLProc('glDeleteTextures');    if p <> nil then @glDeleteTextures := p else ok := False;
+  p := GetGLProc('glBindTexture');       if p <> nil then @glBindTexture := p else ok := False;
+  p := GetGLProc('glTexImage2D');        if p <> nil then @glTexImage2D := p else ok := False;
+  p := GetGLProc('glTexSubImage2D');     if p <> nil then @glTexSubImage2D := p else ok := False;
+  p := GetGLProc('glTexParameteri');     if p <> nil then @glTexParameteri := p else ok := False;
+  p := GetGLProc('glPixelStorei');       if p <> nil then @glPixelStorei := p else ok := False;
+  p := GetGLProc('glReadBuffer');        if p <> nil then @glReadBuffer := p else ok := False;
+  p := GetGLProc('glReadPixels');        if p <> nil then @glReadPixels := p else ok := False;
+  p := GetGLProc('glScissor');           if p <> nil then @glScissor := p else ok := False;
+  p := GetGLProc('glGetString');         if p <> nil then @glGetString := p else ok := False;
+  p := GetGLProc('glGetError');          if p <> nil then @glGetError := p else ok := False;
+
+  { OpenGL 2.0+ / 3.0+ entry points from GLExt. }
+  p := GetGLProc('glCreateShader');      if p <> nil then @glCreateShader := p else ok := False;
+  p := GetGLProc('glShaderSource');      if p <> nil then @glShaderSource := p else ok := False;
+  p := GetGLProc('glCompileShader');     if p <> nil then @glCompileShader := p else ok := False;
+  p := GetGLProc('glGetShaderiv');       if p <> nil then @glGetShaderiv := p else ok := False;
+  p := GetGLProc('glGetShaderInfoLog');  if p <> nil then @glGetShaderInfoLog := p else ok := False;
+  p := GetGLProc('glDeleteShader');      if p <> nil then @glDeleteShader := p else ok := False;
+  p := GetGLProc('glCreateProgram');     if p <> nil then @glCreateProgram := p else ok := False;
+  p := GetGLProc('glAttachShader');      if p <> nil then @glAttachShader := p else ok := False;
+  p := GetGLProc('glLinkProgram');       if p <> nil then @glLinkProgram := p else ok := False;
+  p := GetGLProc('glGetProgramiv');      if p <> nil then @glGetProgramiv := p else ok := False;
+  p := GetGLProc('glGetProgramInfoLog'); if p <> nil then @glGetProgramInfoLog := p else ok := False;
+  p := GetGLProc('glDeleteProgram');     if p <> nil then @glDeleteProgram := p else ok := False;
+  p := GetGLProc('glUseProgram');        if p <> nil then @glUseProgram := p else ok := False;
+  p := GetGLProc('glGetUniformLocation');if p <> nil then @glGetUniformLocation := p else ok := False;
+  p := GetGLProc('glUniform1i');         if p <> nil then @glUniform1i := p else ok := False;
+  p := GetGLProc('glUniform2f');         if p <> nil then @glUniform2f := p else ok := False;
+  p := GetGLProc('glGenVertexArrays');   if p <> nil then @glGenVertexArrays := p else ok := False;
+  p := GetGLProc('glBindVertexArray');   if p <> nil then @glBindVertexArray := p else ok := False;
+  p := GetGLProc('glDeleteVertexArrays');if p <> nil then @glDeleteVertexArrays := p else ok := False;
+  p := GetGLProc('glGenBuffers');        if p <> nil then @glGenBuffers := p else ok := False;
+  p := GetGLProc('glBindBuffer');        if p <> nil then @glBindBuffer := p else ok := False;
+  p := GetGLProc('glDeleteBuffers');     if p <> nil then @glDeleteBuffers := p else ok := False;
+  p := GetGLProc('glBufferData');        if p <> nil then @glBufferData := p else ok := False;
+  p := GetGLProc('glBufferSubData');     if p <> nil then @glBufferSubData := p else ok := False;
+  p := GetGLProc('glEnableVertexAttribArray'); if p <> nil then @glEnableVertexAttribArray := p else ok := False;
+  p := GetGLProc('glVertexAttribPointer'); if p <> nil then @glVertexAttribPointer := p else ok := False;
+  p := GetGLProc('glActiveTexture');     if p <> nil then @glActiveTexture := p else ok := False;
+
+  Result := ok;
+end;
+
+{$ELSE}
+
 function GLLoad: Boolean;
 begin
   Result := False;
@@ -41,6 +113,8 @@ begin
     Assigned(glTexSubImage2D) and Assigned(glTexImage2D) and
     Assigned(glBlendFunc) and Assigned(glScissor);
 end;
+
+{$ENDIF}
 
 function GLVersionString: string;
 var

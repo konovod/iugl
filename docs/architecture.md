@@ -4,13 +4,15 @@
 Приложение на Crystal описывает дерево лёгких компонентов (`panel`, `label`,
 `picture`, `shape`, `edit`) свойствами и обработчиками, а нативная библиотека
 отвечает за окно, отрисовку, ввод и очередь событий. В отличие от LCL здесь
-нет отдельного окна на каждый компонент: одно окно Win32, один
-OpenGL-контекст и один батчер.
+нет отдельного окна на каждый компонент: одно окно, один OpenGL-контекст и
+один батчер.
 
-Нативный код написан на **Free Pascal 3.2.2** (`{$mode delphi}`) и собран как
-`nonogl.dll` с C ABI. Используются только штатные модули FPC: `Windows`, `GL`,
-`GLExt`, `fpimage`, `fpreadpng`, `fpwritepng`. Без LCL, Lazarus-пакетов, SDL,
-Qt, FreeType и MSVC.
+Нативный код написан на **Free Pascal 3.2.2** (`{$mode delphi}`) и собран с
+C ABI: `nonogl.dll` на Windows и `libnonogl.so` на Linux. Windows-бэкенд
+использует штатные модули `Windows`, `GL`, `GLExt`, `fpimage`, `fpreadpng`,
+`fpwritepng` (Win32/WGL + GDI). Linux-бэкенд использует SDL2 (окно, GL 3.3
+core, ввод), GTK3 (диалоги) и FreeType + Fontconfig (текст). Без LCL,
+Lazarus-пакетов, Qt и MSVC; Crystal-shards не нужны.
 
 ## Раскладка кода
 
@@ -19,11 +21,16 @@ native/nonogl/            Free Pascal: nonogl.dll, C ABI
   nonogl.lpr              экспорт ngl_* (список exports)
   include/nonogl.h        заголовок ABI
   src/ngl_core.pas        дерево узлов, hit-test, события, Edit, отрисовка, ABI
-  src/uPlatform.pas       Win32-окно, WGL 3.3, очередь сырого ввода
-  src/uGL.pas             загрузка GL-функций
+  src/uPlatform.pas       [Windows] Win32-окно, WGL 3.3, очередь сырого ввода
+  src/uPlatformSDL.pas    [Linux] SDL2-окно, GL 3.3, ввод, курсоры
+  src/uSDL2.pas           [Linux] минимальные биндинги SDL2
+  src/uGL.pas             загрузка GL-функций (WGL/GLExt или SDL_GL_GetProcAddress)
   src/uRender.pas         GL-батчер: solid / RGBA / маска / LCD-текст, один шейдер, VBO
   src/uTexture.pas        загрузка PNG-текстур
-  src/uFont.pas           атлас глифов GDI (ClearType / серый AA), ширины, кэш
+  src/uFont.pas           [Windows] атлас глифов GDI (ClearType / серый AA)
+  src/uFontLinux.pas      [Linux] атлас глифов FreeType + Fontconfig
+  src/uDialogsWin.pas     [Windows] IFileOpenDialog (OLE)
+  src/uDialogsGTK.pas     [Linux] GtkFileChooserDialog
   src/uTheme.pas          константы оформления
 src/nonogl.cr             Crystal-точка входа: require всех частей
 src/nonogl/               Crystal-биндинги и DSL
@@ -43,10 +50,11 @@ spec/                     headless-спеки Crystal-рантайма
 
 ## Нативное ядро
 
-- **Одно окно Win32** (`WS_POPUP`, DPI-aware) + WGL-контекст OpenGL 3.3 core,
-  `wglSwapIntervalEXT(1)`. На экране 1920×1080 — безрамочный полный экран
+- **Одно окно**: на Windows — Win32 (`WS_POPUP`, DPI-aware) + WGL-контекст
+  OpenGL 3.3 core; на Linux — SDL2-окно + GL 3.3 core (GLX или EGL) и
+  `SDL_GL_SetSwapInterval(1)`. На экране 1920×1080 — безрамочный полный экран
   поверх панели задач; на другом размере — фиксированное окно 1920×1080 по
-  центру. `Alt+F4` закрывает приложение.
+  центру. `Alt+F4` закрывает приложение (в windowed-режиме — `CLOSE_REQUEST`).
 - **Retained-дерево узлов**: `Panel`, `Label`, `Picture`, `Shape` (ellipse,
   rect, round-rect, tria-up/down/left/right, diamond), `Edit`. Свойства:
   координаты, видимость, `enabled`, родитель, z-порядок (порядок создания),
@@ -59,26 +67,31 @@ spec/                     headless-спеки Crystal-рантайма
   поэтому затемнение авторизации (60 %) и оверлей `F3` (0.69)
   полупрозрачны. Благодаря батчеру 200 плиток стоят ~0.3 мс процессора в
   кадре; dirty-region-логика не нужна.
-- **Текст** — атлас глифов 2048×2048 RGBA8, растеризованный GDI
+- **Текст** — атлас глифов 2048×2048 RGBA8. На Windows глифы растеризует GDI
   (`TextOutW` в DIB): по умолчанию ClearType (попиксельное смешивание),
-  `ngl_set_font_mode(1)` / `--font=gray` — серый AA. Кэш шрифтов, ширин и
-  глифов. Кириллица, `Segoe UI`, `Consolas`, жирный (`FontStyle.Bold`).
-  Текст однострочный, привязан к целым пикселям; кернинг не применяется.
+  `ngl_set_font_mode(1)` / `--font=gray` — серый AA. На Linux — FreeType
+  (серый AA) с подбором шрифта и fallback-цепочкой через Fontconfig;
+  ClearType-режим недоступен. Кэш шрифтов, ширин и глифов общий по смыслу;
+  кириллица, `Segoe UI`/системный sans, `Consolas`/mono, жирный. Текст
+  однострочный, привязан к целым пикселям; кернинг не применяется. Метрики
+  и вид текста на разных ОС не совпадают побайтно.
 - **Картинки** — PNG декодируются `fcl-image` один раз в `ngl_load_images`
   (файлы `*.png` из каталога сортируются по имени), загружаются как
   GL-текстуры; рисуются 1:1 без сглаживания или с растяжением.
-- **Ввод** — `WndProc` только наполняет очередь; ядро делает hit-test по
-  дереву (z-порядок, clip, `visible`, `enabled`, `clickThrough`),
-  захватывает указатель при drag, шлёт `MouseBorder` по пути узлов,
-  `Click` — только при отпускании на том же узле без смещения > 4 px.
-  `Edit` — собственный: фокус, каретка, маска `•` (U+2022),
-  Backspace/Delete/стрелки/Home/End, Ctrl+A, ввод `WM_CHAR` (цифры,
-  латиница, кириллица), длина до 120 байт, событие `Change`.
-  `Enter`/`Esc` дополнительно приходят окну. Колесо мыши всплывает по
-  родителям в Crystal-обёртке.
+- **Ввод.** На Windows `WndProc` только наполняет очередь; на Linux
+  `SDL_PollEvent` преобразует `SDL_Event` в ту же очередь (`SDL_TEXTINPUT` →
+  `evChar`, BMP). Ядро делает hit-test по дереву (z-порядок, clip, `visible`,
+  `enabled`, `clickThrough`), захватывает указатель при drag, шлёт
+  `MouseBorder` по пути узлов, `Click` — только при отпускании на том же узле
+  без смещения > 4 px. `Edit` — собственный: фокус, каретка, маска `•`
+  (U+2022), Backspace/Delete/стрелки/Home/End, Ctrl+A, ввод цифр/латиницы/
+  кириллицы, длина до 120 байт, событие `Change`. `Enter`/`Esc` дополнительно
+  приходят окну. Колесо мыши всплывает по родителям в Crystal-обёртке.
   прокидывает смещение, обрезку, колесо, ползунок, дорожку и событие прокрутки
   (см. [`scroll.md`](scroll.md)); альфа-смешивание, клип и вложенные панели
   работают через тот же обход дерева.
+- **Диалоги** — Windows `IFileOpenDialog` (OLE) или GTK3
+  `GtkFileChooserDialog`; оба возвращают UTF-8-путь в статическом буфере.
 - **Снимки** — `ngl_capture_png` перерисовывает дерево в back buffer, читает
   кадр `glReadPixels` и пишет PNG 1920×1080. Не зависит от DWM,
   PrintWindow и фокуса.
@@ -132,7 +145,9 @@ spec/                     headless-спеки Crystal-рантайма
   Ctrl+C/V; маска — один символ `•`.
 - API не потокобезопасен: все вызовы — из GUI-потока.
 - DPI-масштабирование не адаптивное: макет фиксирован 1920×1080 (DPI 96).
-- Платформа — Windows (Win32 + WGL); других бэкендов окна/контекста нет.
+- Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
+  GTK3 + FreeType/Fontconfig); нативный Wayland-бэкенд без SDL не делался.
+  Подробности Linux — [`linux.md`](linux.md).
 - Реализовано подмножество nonogui, нужное приложениям; остальные
   виджеты имеют no-op экспорты для совместимости DSL.
 

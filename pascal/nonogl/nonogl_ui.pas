@@ -5,7 +5,7 @@ unit nonogl_ui;
 interface
 
 uses
-  Classes, SysUtils, Windows, nonogl_api;
+  Classes, SysUtils, Math, nonogl_api;
 
 type
   TNgColor = LongWord;
@@ -380,31 +380,19 @@ begin
 end;
 
 function QpcNow: QWord;
-var
-  Counter: Int64;
 begin
-  QueryPerformanceCounter(Counter);
-  Result := QWord(Counter);
+  Result := GetTickCount64;
 end;
 
 function MsToQpc(AMs: Integer): QWord;
-var
-  Freq: Int64;
 begin
-  QueryPerformanceFrequency(Freq);
-  if Freq <= 0 then
-    Exit(QWord(AMs));
-  Result := QWord(AMs) * QWord(Freq) div 1000;
+  if AMs < 0 then AMs := 0;
+  Result := QWord(AMs);
 end;
 
 function NgMonotonicSeconds: Double;
-var
-  Freq: Int64;
 begin
-  QueryPerformanceFrequency(Freq);
-  if Freq <= 0 then
-    Exit(GetTickCount64 / 1000.0);
-  Result := QpcNow / Freq;
+  Result := GetTickCount64 / 1000.0;
 end;
 
 procedure SetNativeText(AHandle: TnglNode; const AValue: string);

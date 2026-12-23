@@ -1,5 +1,16 @@
 ## 2026-12-23
 
+### Linux: SDL2 + OpenGL, GTK3-диалоги, FreeType/Fontconfig
+
+- Нативное ядро собирается на Linux в `bin/libnonogl.so` с прежним C ABI:
+  SDL2-окно и OpenGL 3.3 core, загрузка GL через `SDL_GL_GetProcAddress`,
+  ввод/курсоры/резка окна и close request в windowed-режиме.
+- Текст на Linux растеризуется FreeType с подбором шрифта и fallback через
+  Fontconfig; системные диалоги — `GtkFileChooserDialog`.
+- Pascal-обёртка не зависит от `Windows` и выбирает имя библиотеки по ОС;
+  добавлены Linux-скрипты сборки/проверок, Xvfb smoke-тесты ввода и диалогов,
+  Linux-job в CI и документация [`docs/linux.md`](docs/linux.md).
+
 ### Crystal: разумные умолчания размеров и шрифта
 
 - `Label` по умолчанию измеряет ширину по тексту, высоту по размеру шрифта и
@@ -126,3 +137,9 @@ GUI.run(HelloForm.new(text: "iugl hello", width: 640, height: 480))
 # давай добавим AGENTS.md (по большей части он будет ссылаться на папку docs)
 
 давай добавим AGENTS.md (по большей части он будет ссылаться на папку docs)
+
+## 2026-12-23
+
+# давай добавим поддержку linux
+
+давай добавим поддержку linux

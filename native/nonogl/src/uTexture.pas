@@ -6,7 +6,12 @@ unit uTexture;
 interface
 
 uses
-  SysUtils, Classes, GL, GLExt, fpimage, fpreadpng, uPlatform;
+  SysUtils, Classes, GL, GLExt, fpimage, fpreadpng,
+  {$IFDEF MSWINDOWS}
+  uPlatform;
+  {$ELSE}
+  uPlatformSDL;
+  {$ENDIF}
 
 function TexLoad(const Path: string): GLuint;
 function TexLoadEx(const Path: string; out W, H: Integer): GLuint;

@@ -4,8 +4,9 @@
 та же: приложение на Crystal описывает дерево лёгких компонентов (`panel`,
 `label`, `picture`, `shape`, `edit`) свойствами и обработчиками, а нативная
 библиотека отвечает за окно, отрисовку, ввод и очередь событий. В отличие от
-LCL здесь нет отдельного окна на каждый компонент: одно окно Win32, один
-OpenGL-контекст и один батчер.
+LCL здесь нет отдельного окна на каждый компонент: одно окно, один
+OpenGL-контекст и один батчер. На Windows это Win32 + WGL, на Linux —
+SDL2 + OpenGL 3.3 core (X11/XWayland или Wayland).
 
 Исходники нативного ядра — в `native/nonogl/`; заголовок ABI —
 [`native/nonogl/include/nonogl.h`](../native/nonogl/include/nonogl.h).
@@ -62,11 +63,12 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
 Добавлены отдельными экспортами; поведение `ngl_app_init` и «Пульта» по
 умолчанию не изменилось.
 
-- `ngl_app_init_windowed(title, w, h, minw, minh)` — обычное окно Win32 с
-  рамкой и изменяемым размером, без «поверх всех»; клиентская область
-  задаётся в `w`/`h`. `WM_SIZE` обновляет размер корня и viewport рендера и
-  порождает событие `RESIZE`. В этом режиме `WM_CLOSE` и Alt+F4 не завершают
-  процесс, а порождают `CLOSE_REQUEST`; закрывает приложение `ngl_quit`.
+- `ngl_app_init_windowed(title, w, h, minw, minh)` — обычное окно с рамкой и
+  изменяемым размером, без «поверх всех»; клиентская область задаётся в
+  `w`/`h`. Изменение размера обновляет размер корня и viewport рендера и
+  порождает событие `RESIZE`. В этом режиме закрытие окна и Alt+F4 не
+  завершают процесс, а порождают `CLOSE_REQUEST`; закрывает приложение
+  `ngl_quit`.
 - `ngl_set_cursor(kind)` — курсор окна: 0 стрелка, 1 рука, 2 I-beam,
   3 горизонтальный размер, 4 вертикальный, 5/6 диагонали, 7 перемещение,
   8 перекрестие.
@@ -86,12 +88,13 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
   индекс текстуры (`-1` при ошибке); `ngl_free_texture(id)` освобождает её.
   `ngl_set_image(node, id)` принимает и такие индексы.
 - `ngl_pick_folder(title, initial)`, `ngl_pick_project(title, initial)` и
-  `ngl_pick_png(title, initial)` — современные системные диалоги (Windows
-  Vista+ `IFileOpenDialog`) выбора каталога, файла `project.xml` и PNG.
-  `initial` — стартовый UTF-8 каталог (пустая строка — по умолчанию).
-  Возвращают указатель на статический UTF-8 буфер (действителен до
-  следующего вызова) или пустую строку при отмене. Диалог выбора каталога
-  и файла имеют адресную строку и позволяют вставить путь.
+  `ngl_pick_png(title, initial)` — системные диалоги выбора каталога, файла
+  `project.xml` и PNG. На Windows это `IFileOpenDialog`, на Linux — GTK3
+  `GtkFileChooserDialog`. `initial` — стартовый UTF-8 каталог (пустая
+  строка — по умолчанию). Возвращают указатель на статический UTF-8 буфер
+  (действителен до следующего вызова) или пустую строку при отмене/ошибке.
+  На Windows диалоги имеют адресную строку и позволяют вставить путь; на
+  Linux для ошибки инициализации GTK смотрите `ngl_last_error`.
 - `ngl_request_render()` и `ngl_wait_process(timeout_ms)` — режим отрисовки
   по требованию для редактора: `wait_process` забирает сообщения окна,
   разбирает ввод и рисует кадр только если были сообщения/события или
@@ -114,6 +117,8 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
 
 `tools/build-native.ps1` (FPC 3.2.2 x86_64-win64):
 
+Windows:
+
 ```text
 fpc -Twin64 -Mdelphi -O2 -Xs -vew -WG -Fu native/nonogl/src nonogl.lpr
 gendef nonogl.dll
@@ -122,8 +127,18 @@ dlltool -k -d nonogl.def -l bin/nonogl.lib   (или lib.exe /def /machine:x64)
 
 Результат: `bin/nonogl.dll` (~0.47 МБ) и `bin/nonogl.lib`. Путь к FPC
 переопределяется `LAZARUS_DIR`, к mingw — `MINGW_DIR`. Для поставки
-достаточно `nonogl.dll` рядом с `.exe`. Подробнее о полной сборке —
-в [`build.md`](build.md).
+достаточно `nonogl.dll` рядом с `.exe`.
+
+Linux (`tools/build.sh`):
+
+```text
+fpc -Tlinux -Mdelphi -O2 -Xs -vew -Cg -Fu native/nonogl/src nonogl.lpr \
+    -k-lSDL2 -k-lgtk-3 -k-lglib-2.0 -k-lgobject-2.0 -k-lfreetype -k-lfontconfig
+```
+
+Результат: `bin/libnonogl.so`. Нужны SDL2 (>= 2.0.10), GTK3, FreeType,
+Fontconfig и OpenGL 3.3; подробнее — [`linux.md`](linux.md). Подробнее о
+полной сборке — в [`build.md`](build.md).
 
 ## Ограничения
 
@@ -137,4 +152,5 @@ dlltool -k -d nonogl.def -l bin/nonogl.lib   (или lib.exe /def /machine:x64)
 - API не потокобезопасен: все вызовы — из GUI-потока.
 - DPI-масштабирование не адаптивное: макет фиксирован 1920×1080 (ТЗ требует
   100 % DPI).
-- Поддерживается только Windows (Win32 + WGL, OpenGL 3.3 core).
+- Поддерживаются Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
+  GTK3 + FreeType/Fontconfig); см. [`linux.md`](linux.md).

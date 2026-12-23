@@ -1,8 +1,9 @@
 # Pascal-обёртка nonogl
 
 `pascal/nonogl/` — библиотека исходников Free Pascal для приложений на
-`nonogl.dll` без LCL. Она повторяет идею Crystal-слоя `src/nonogl/`, но
-живёт в том же процессе, что и приложение, и вызывает C ABI напрямую.
+`nonogl` без LCL (Windows — `nonogl.dll`, Linux — `libnonogl.so`). Она
+повторяет идею Crystal-слоя `src/nonogl/`, но живёт в том же процессе, что и
+приложение, и вызывает C ABI напрямую.
 
 ```text
 pascal/nonogl/
@@ -102,7 +103,8 @@ end.
 
 ## Ограничения
 
-- Только Windows (Win32 + WGL), как и `nonogl.dll`; одно окно на процесс.
+- Поддерживаются Windows и Linux x86_64 (в Linux-сборке `nonogl_api.pas`
+  линкуется с `libnonogl.so`); одно окно на процесс.
 - `TNgButton` рисуется средствами nonogl, а не темой LCL.
 - Шрифт задаётся в единицах редактора (`font-size`), обёртка передаёт в
   native высоту `size + 2`, как редактор форм.
@@ -118,4 +120,5 @@ powershell -ExecutionPolicy Bypass -File tools\test-nonogl-pascal.ps1
 
 `test-nonogl-pascal.ps1` собирает `tests/smoke.pas`, кликает по кнопке в
 реальном окне и проверяет снимок `build\nonogl-pascal-smoke\smoke.png`.
-Проверки кодогенерации живут в репозитории `iugl-studio`.
+На Linux эту же проверку выполняет `tools/test-nonogl-pascal.sh` под Xvfb с
+`xdotool`. Проверки кодогенерации живут в репозитории `iugl-studio`.

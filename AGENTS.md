@@ -17,6 +17,7 @@
 | [`docs/scroll.md`](docs/scroll.md) | Прокрутка панелей: поведение, C ABI, Crystal DSL, ассеты. |
 | [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) | Pascal-обёртка `nonogl.dll`: классы, события, проверка. |
 | [`docs/build.md`](docs/build.md) | Окружение, сборка, проверки, артефакты и соседние потребители. |
+| [`docs/linux.md`](docs/linux.md) | Linux-бэкенд: SDL2/GTK3/FreeType, сборка, ввод и ограничения. |
 
 При изменении поведения обновляйте соответствующий документ в том же
 изменении. Для новой темы добавляйте отдельный тематический файл в `docs/` и
@@ -36,8 +37,9 @@
 
 ## Сборка и проверки
 
-Требования к окружению и переменным `LAZARUS_DIR`/`MINGW_DIR` описаны в
-[`docs/build.md`](docs/build.md). Канонические команды из корня репозитория:
+Требования к окружению, переменным `LAZARUS_DIR`/`MINGW_DIR` и Linux-пакетам
+описаны в [`docs/build.md`](docs/build.md) и [`docs/linux.md`](docs/linux.md).
+Канонические команды:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
@@ -45,9 +47,14 @@ powershell -ExecutionPolicy Bypass -File tools\test.ps1
 powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
 ```
 
-- `tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`.
-- `tools\test.ps1` запускает сборку, Crystal-спеки и Pascal smoke-тест.
-- `tools\test-examples.ps1` собирает примеры на Crystal и Pascal.
+```bash
+bash tools/build.sh
+bash tools/test.sh
+```
+
+- `tools\build.ps1` собирает `bin\nonogl.dll` и `bin\nonogl.lib`;
+  `tools/build.sh` — `bin/libnonogl.so`.
+- `tools\test.ps1` / `tools/test.sh` запускают Crystal-спеки и GUI smoke-тесты.
 
 `bin/` и `build/` — генерируемые артефакты, в git не коммитятся.
 
@@ -58,8 +65,10 @@ powershell -ExecutionPolicy Bypass -File tools\test-examples.ps1
   (`native/nonogl/include/nonogl.h`), Crystal-биндинг
   (`src/nonogl/libnonogui.cr`), при необходимости Pascal-обёртку и
   документацию.
-- Платформа — Windows (Win32 + WGL), сторонних shards нет; общие ограничения
-  перечислены в [`docs/architecture.md`](docs/architecture.md).
+- Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
+  GTK3 + FreeType/Fontconfig), сторонних Crystal-shards нет; общие ограничения
+  перечислены в [`docs/architecture.md`](docs/architecture.md) и
+  [`docs/linux.md`](docs/linux.md).
 - Скрипты в `tools/` держите в ASCII: Windows PowerShell 5.1 читает их как
   ANSI. Документацию и комментарии можно писать по-русски в UTF-8.
 - Библиотеку используют соседние `iugl-studio` и `iu-pult` через публичный

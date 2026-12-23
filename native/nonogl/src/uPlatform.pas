@@ -29,6 +29,7 @@ var
 
 function PlatformInit(W, H: Integer; const Title: string; out Err: string): Boolean;
 function PlatformInitWindowed(W, H, MinW, MinH: Integer; const Title: string; out Err: string): Boolean;
+function PlatformGetEnv(const Name: string): string;
 procedure PlatformShow(Fullscreen: Boolean; W, H: Integer);
 procedure PlatformSetCursor(Kind: Integer);
 function PlatformClientW: Integer;
@@ -71,6 +72,11 @@ var
   ClientW, ClientH: Integer;
   MinTrackW, MinTrackH: Integer;
   CursorKind: Integer = 0;
+
+function PlatformGetEnv(const Name: string): string;
+begin
+  Result := GetEnvironmentVariable(Name);
+end;
 
 function PlatformClientW: Integer;
 begin
