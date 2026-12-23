@@ -15,7 +15,7 @@ const
   EVT_CLOSE_REQUEST = 9;
 
 var
-  Window, Panel, Edit, Info: TnglNode;
+  Window, Scroll, Edit, Info: TnglNode;
   Ev: TnglEvent;
   ResizeSeen: Boolean = False;
   ResizeW, ResizeH: Integer;
@@ -66,14 +66,14 @@ begin
   ngl_set_font_height(Info, 18);
   ngl_set_text(Info, 'Linux smoke');
 
-  Panel := ngl_create_panel(Window);
-  ngl_set_x(Panel, 20);
-  ngl_set_y(Panel, 70);
-  ngl_set_w(Panel, 600);
-  ngl_set_h(Panel, 300);
-  ngl_set_scroll_mode(Panel, 0, 1); { vertical, auto }
-  ngl_set_scroll_mode(Panel, 1, 0); { horizontal, off }
-  ngl_set_scroll_content_size(Panel, 600, 1000);
+  Scroll := ngl_create_scroll(Window);
+  ngl_set_x(Scroll, 20);
+  ngl_set_y(Scroll, 70);
+  ngl_set_w(Scroll, 600);
+  ngl_set_h(Scroll, 300);
+  ngl_set_scroll_mode(Scroll, 0, 1); { vertical, auto }
+  ngl_set_scroll_mode(Scroll, 1, 0); { horizontal, off }
+  ngl_set_scroll_content_size(Scroll, 600, 1000);
 
   ngl_show_window(Window);
   Started := GetTickCount64;
@@ -103,9 +103,9 @@ begin
     WriteLn(ErrOutput, 'edit text mismatch: got "', TextNow, '", expected "xac"');
     FailCode := 10;
   end;
-  if ngl_get_scroll_y(Panel) <= 0 then
+  if ngl_get_scroll_y(Scroll) <= 0 then
   begin
-    WriteLn(ErrOutput, 'scroll did not move: ', ngl_get_scroll_y(Panel));
+    WriteLn(ErrOutput, 'scroll did not move: ', ngl_get_scroll_y(Scroll));
     FailCode := 11;
   end;
   if (not ResizeSeen) or (ResizeW <> 800) or (ResizeH <> 600) then

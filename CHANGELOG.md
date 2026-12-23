@@ -283,3 +283,62 @@ Error: Process completed with exit code 1.
 # давай добавим паскалевскую ООП-обертку для новых классов контролов
 
 давай добавим паскалевскую ООП-обертку для новых классов контролов
+
+## 2026-12-23
+
+# очередная ошибка Linux CI
+
+очередная ошибка Linux CI: 
+```
+Run bash tools/test.sh
+building libnonogl.so with fpc ...
+Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Linux for x86-64
+Compiling /home/runner/work/iugl/iugl/native/nonogl/nonogl.lpr
+Compiling ./native/nonogl/src/ngl_core.pas
+Compiling ./native/nonogl/src/uTheme.pas
+Compiling ./native/nonogl/src/uGL.pas
+Compiling ./native/nonogl/src/uSDL2.pas
+Compiling ./native/nonogl/src/uRender.pas
+Compiling ./native/nonogl/src/uTexture.pas
+Compiling ./native/nonogl/src/uPlatformSDL.pas
+uPlatformSDL.pas(144,3) Note: Local variable "idx" not used
+uPlatformSDL.pas(62,3) Note: Local variable "HandCursor" is assigned but never used
+Compiling ./native/nonogl/src/uFontLinux.pas
+Compiling ./native/nonogl/src/uFontConfig.pas
+Compiling ./native/nonogl/src/uDialogsGTK.pas
+ngl_core.pas(965,7) Note: Local variable "cr" not used
+ngl_core.pas(966,11) Note: Local variable "tp" not used
+ngl_core.pas(966,15) Note: Local variable "tl" not used
+ngl_core.pas(966,19) Note: Local variable "trv" not used
+ngl_core.pas(1612,12) Note: Local variable "prefix" not used
+ngl_core.pas(1660,7) Note: Local variable "y1" is assigned but never used
+ngl_core.pas(1660,27) Note: Local variable "x4" is assigned but never used
+Linking /home/runner/work/iugl/iugl/build/native-linux/libnonogl.so
+6621 lines compiled, 0.4 sec
+9 note(s) issued
+library: /home/runner/work/iugl/iugl/bin/libnonogl.so
+......................
+
+Finished in 1.3 milliseconds
+22 examples, 0 failures, 0 errors, 0 pending
+Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Linux for x86-64
+Compiling /home/runner/work/iugl/iugl/pascal/nonogl/tests/smoke.pas
+Compiling ./pascal/nonogl/nonogl_api.pas
+Compiling ./pascal/nonogl/nonogl_ui.pas
+Linking /home/runner/work/iugl/iugl/build/nonogl-pascal-smoke/smoke
+2049 lines compiled, 0.2 sec
+Pascal smoke ok
+Free Pascal Compiler version 3.2.2+dfsg-49 [2026/02/27] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Linux for x86-64
+Compiling /home/runner/work/iugl/iugl/native/nonogl/tests/smoke_linux.pas
+Compiling ./pascal/nonogl/nonogl_api.pas
+Linking /home/runner/work/iugl/iugl/build/linux-input-smoke/smoke_linux
+354 lines compiled, 0.1 sec
+scroll did not move: 0
+linux input smoke failed (11)
+```
