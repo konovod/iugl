@@ -31,7 +31,7 @@ jobs:
         run: ./tools/test-crystal.ps1
       - name: Pascal smoke
         shell: pwsh
-        run: ./tools/test-nonogl-pascal.ps1
+        run: ./tools/test-nonogl-pascal.ps1 -SkipIfGraphicsUnavailable
       - name: Examples
         shell: pwsh
         run: ./tools/test-examples.ps1

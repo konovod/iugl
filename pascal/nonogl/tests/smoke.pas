@@ -3,7 +3,7 @@ program nonogl_pascal_smoke;
 {$codepage utf8}
 
 uses
-  SysUtils, Classes, nonogl_ui;
+  SysUtils, Classes, nonogl_api, nonogl_ui;
 
 type
   TSmoke = class
@@ -25,7 +25,10 @@ begin
   if Clicked then
   begin
     if not App.CapturePng(OutPath) then
+    begin
+      WriteLn(ErrOutput, 'NGP_SMOKE_CAPTURE_FAILED: ' + NgLastError);
       Halt(3);
+    end;
     App.Quit;
   end
   else if Ticks > 300 then
@@ -52,7 +55,10 @@ begin
   App := TNgApplication.Create;
   try
     if not App.Initialize('Nonogl Pascal smoke', 640, 480, False) then
+    begin
+      WriteLn(ErrOutput, 'NGP_SMOKE_INIT_FAILED: ' + NgLastError);
       Halt(1);
+    end;
     Form := TNgForm.Create(nil);
     try
       Form.SetBounds(0, 0, 640, 480);
@@ -98,9 +104,26 @@ begin
   end;
 end;
 
+function ProbeGraphics: Byte;
+var
+  Title: UTF8String;
+  Rc: Int32;
+begin
+  Title := 'Nonogl Pascal smoke probe';
+  Rc := ngl_app_init_windowed(PAnsiChar(Title), 640, 480, 640, 480);
+  if Rc <> 0 then
+  begin
+    WriteLn(ErrOutput, 'NGP_SMOKE_UNAVAILABLE: ' + NgLastError);
+    Exit(69);
+  end;
+  Result := 0;
+end;
+
 var
   S: TSmoke;
 begin
+  if (ParamCount >= 1) and (ParamStr(1) = '--probe') then
+    Halt(ProbeGraphics);
   S := TSmoke.Create;
   try
     S.Run;

@@ -85,7 +85,8 @@ end.
 Цвета — `TNgColor` (`RRGGBBAA`), функции `NgColor('#RRGGBBAA')` и
 `NGRGB(r, g, b)`; alpha сохраняется. Путь к ассету — `NgAssetPath('file.png')`
 (рядом с `.exe`, в `assets`). `NgMonotonicSeconds` даёт монотонное время для
-расчёта `dt` в логике. Текст и имена шрифтов перед передачей в native
+расчёта `dt` в логике, `NgLastError` возвращает последнюю ошибку native-ядра
+(пустая строка, если ошибки нет). Текст и имена шрифтов перед передачей в native
 переводятся в UTF-8 (`UTF8Encode`), поэтому строки в системной кодировке
 (например, после конкатенации с `IntToStr`) отображаются корректно.
 
@@ -118,7 +119,14 @@ $env:LAZARUS_DIR = 'C:\Lazarus'
 powershell -ExecutionPolicy Bypass -File tools\test-nonogl-pascal.ps1
 ```
 
-`test-nonogl-pascal.ps1` собирает `tests/smoke.pas`, кликает по кнопке в
+`test-nonogl-pascal.ps1` собирает `tests/smoke.pas`, затем запускает
+`smoke.exe --probe`: отдельный процесс проверяет, доступны ли окно и
+OpenGL 3.3, не затрагивая обёртку. При успехе скрипт кликает по кнопке в
 реальном окне и проверяет снимок `build\nonogl-pascal-smoke\smoke.png`.
+Недоступность графики печатается вместе с `NgLastError`; код проверки `69`
+с флагом `-SkipIfGraphicsUnavailable` даёт явный `SKIP`, а без флага и при
+любой ошибке самого smoke-теста проверка падает. CI передаёт этот флаг,
+локальный запуск — нет.
+
 На Linux эту же проверку выполняет `tools/test-nonogl-pascal.sh` под Xvfb с
 `xdotool`. Проверки кодогенерации живут в репозитории `iugl-studio`.

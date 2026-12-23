@@ -343,6 +343,7 @@ type
 function NgColor(const Value: string): TNgColor;
 function NGRGB(R, G, B: Byte): TNgColor;
 function NgAssetPath(const AFileName: string): string;
+function NgLastError: string;
 function NgMonotonicSeconds: Double;
 
 implementation
@@ -377,6 +378,16 @@ begin
   if AFileName = '' then
     Exit('');
   Result := ExtractFilePath(ParamStr(0)) + 'assets' + PathDelim + AFileName;
+end;
+
+function NgLastError: string;
+var
+  P: PAnsiChar;
+begin
+  P := ngl_last_error;
+  if P = nil then
+    Exit('');
+  Result := string(AnsiString(P));
 end;
 
 function QpcNow: QWord;

@@ -1,5 +1,15 @@
 ## 2026-12-23
 
+### Pascal smoke: диагностика и явный SKIP без OpenGL в CI
+
+- Добавлен `NgLastError` для чтения последней ошибки native-ядра из
+  Pascal-обёртки.
+- `smoke.pas --probe` отдельно проверяет доступность окна и OpenGL 3.3;
+  Windows-скрипт печатает причину сбоя и поддерживает явный
+  `-SkipIfGraphicsUnavailable` для CI, не пропуская ошибки самого smoke.
+- CI Windows передаёт этот флаг; локальные запуски без OpenGL по-прежнему
+  падают с диагностикой.
+
 ### Linux: SDL2 + OpenGL, GTK3-диалоги, FreeType/Fontconfig
 
 - Нативное ядро собирается на Linux в `bin/libnonogl.so` с прежним C ABI:
@@ -143,3 +153,26 @@ GUI.run(HelloForm.new(text: "iugl hello", width: 640, height: 480))
 # давай добавим поддержку linux
 
 давай добавим поддержку linux
+
+## 2026-12-23
+
+# CI падает на Pascal Smoke
+
+CI падает на Pascal Smoke:
+```
+Free Pascal Compiler version 3.2.2 [2025/05/03] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Win64 for x64
+Compiling D:\a\iugl\iugl\pascal\nonogl\tests\smoke.pas
+Compiling .\pascal\nonogl\nonogl_ui.pas
+Compiling .\pascal\nonogl\nonogl_api.pas
+Linking D:\a\iugl\iugl\build\nonogl-pascal-smoke\smoke.exe
+1957 lines compiled, 0.2 sec, 195280 bytes code, 9572 bytes data
+Exception: D:\a\iugl\iugl\tools\test-nonogl-pascal.ps1:63
+Line |
+  63 |  … $p.HasExited) { throw "wrapper smoke exited early ($($p.ExitCode))" }
+     |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | wrapper smoke exited early (1)
+Error: Process completed with exit code 1.
+
+```
