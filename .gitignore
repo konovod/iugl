@@ -1,0 +1,22 @@
+# Build outputs
+/bin/
+/build/
+
+# Pascal compiled units
+*.o
+*.ppu
+*.a
+*.or
+
+# Crystal
+*.exe
+*.pdb
+__pycache__/
+*.py[cod]
+
+# OS/IDE
+Thumbs.db
+desktop.ini
+.DS_Store
+*.lps
+*.compiled

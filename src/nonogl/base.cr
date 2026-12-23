@@ -1,0 +1,565 @@
+require "./libnonogui"
+
+module GUI
+  private enum ShowingMode
+    Initialization
+    Build
+    Rebuild
+  end
+
+  private record GlobalState, mode : ShowingMode, cur_window : Form?, cur_component : Array(Component), cur_index : Array(Int32), active_forms : Array(Form), forms_to_init : Array(Form), redraw_all : Bool do
+    setter mode
+    setter redraw_all
+    setter cur_window
+  end
+
+  STATE = GlobalState.new(ShowingMode::Initialization, nil, Array(Component).new, Array(Int32).new, Array(Form).new, Array(Form).new, false)
+
+  # All live components indexed by their native node handle. Events from the
+  # native queue carry node handles; the dispatcher resolves them here.
+  BY_HANDLE = {} of UInt64 => Component
+
+  FRAME_TIME = 1.0 / 60.0
+
+  annotation GuiProperty
+  end
+  annotation GuiActiveProperty
+  end
+  annotation GuiEvent
+  end
+  annotation IndirectGuiProperty
+  end
+
+  alias Key = String | Int64
+
+  abstract class Component
+    macro gui_property(item, *, active = false, internal = false)
+      @[GuiProperty(name: {{internal || item.var}})]
+      {% if active %} @[GuiActiveProperty] {% end %}
+      @{{item}}
+      @{{item.var.id}}_changed = false
+      {% if active %} @{{item.var.id}}_actual = false {% end %}
+
+      def {{item.var.id}}=(value : {{item.type}})
+        @changed = true
+        @{{item.var.id}}_changed = true
+        @{{item.var.id}} = value
+        GUI.mark_property_dirty(self)
+      end
+
+      {% if active %}
+      def {{item.var.id}} : {{item.type}}
+        unless @{{item.var.id}}_actual
+          @{{item.var.id}}_actual = true
+          @{{item.var.id}} = {{item.type}}.new(NONOGL.get_{{internal || item.var}}(@handle))
+        end
+        @{{item.var.id}}
+      end
+      {% else %}
+      def {{item.var.id}} : {{item.type}}
+        @{{item.var.id}}
+      end
+      {% end %}
+
+      private def fetch_{{item.var.id}} : {{item.type}}
+        @{{item.var.id}}_changed = false
+        @{{item.var.id}}
+      end
+
+      def {{item.var.id}} (value : {{item.type}})
+        self.{{item.var.id}} = value
+      end
+    end
+
+    macro gui_event(typ, item)
+      property {{item.id}} : Proc(NONOGUI::{{typ.id}}Event, Nil)? = nil
+
+      def {{item.id}}(&block : NONOGUI::{{typ.id}}Event -> Nil)
+        self.{{item.id}} = block
+      end
+    end
+
+    gui_property x : Int32 = 0, active: true
+    gui_property y : Int32 = 0, active: true
+    gui_property width : Int32 = 0, internal: w, active: true
+    gui_property height : Int32 = 0, internal: h, active: true
+    gui_property enabled : Bool = true
+    gui_property visible : Bool = true, active: true
+    gui_property margin : Int32 = 0
+    gui_property childmargin : Int32 = 0
+    gui_property align : NONOGUI::Align = NONOGUI::Align::None
+
+    gui_event MouseMove, on_mouse_move
+    gui_event MouseBorder, on_mouse_border
+    gui_event MouseButton, on_mouse_button
+    gui_event Keyboard, on_keyboard
+    gui_event Click, on_click
+    gui_event Change, on_change
+    gui_event Wheel, on_wheel
+    gui_event Scroll, on_scroll
+
+    property changed : Bool = true
+    property handle : NONOGUI::MyComponent = 0_u64
+    property gui_key : GUI::Key? = nil
+    getter parent : Component? = nil
+
+    getter children = [] of Component
+
+    @alive = true
+    @render_block : Proc(Nil)? = nil
+
+    def alive?
+      @alive
+    end
+
+    abstract def create_handle(parent) : NONOGUI::MyComponent
+
+    private def reset_active_properties
+      {% for ivar in @type.instance_vars.select &.annotation(GuiActiveProperty) %}
+        @{{ivar}}_actual = false
+      {% end %}
+    end
+
+    def update_properties
+      return if @handle == 0
+      unless @alive
+        @changed = false
+        {% for ivar in @type.instance_vars.select(&.annotation(GuiProperty)) %}
+          @{{ivar}}_changed = false
+        {% end %}
+        reset_active_properties
+        GUI.unmark_property_dirty(self)
+        return
+      end
+      if @changed
+        @changed = false
+        {% for ivar in @type.instance_vars.select(&.annotation(GuiProperty)) %}
+          {% int_name = ivar.annotation(GuiProperty)[:name] %}
+          if @{{ivar}}_changed
+            {% if ivar.type == String %}
+              ptr = fetch_{{ivar}}.to_unsafe
+              NONOGL.set_{{int_name.id}}(@handle, ptr)
+            {% else %}
+              NONOGL.set_{{int_name.id}}(@handle, fetch_{{ivar}})
+            {% end %}
+          end
+        {% end %}
+      end
+      reset_active_properties
+      GUI.unmark_property_dirty(self)
+    end
+
+    private def apply_args(**args)
+      {% for ivar in @type.instance_vars.select(&.annotation(IndirectGuiProperty)) %}
+        if args.has_key?(:{{ivar}})
+          self.{{ivar}} = args[:{{ivar}}]?.not_nil!
+        end
+      {% end %}
+      {% for ivar in @type.instance_vars.select(&.annotation(GuiProperty)) %}
+        if args.has_key?(:{{ivar}})
+          self.{{ivar}} = args[:{{ivar}}]?.not_nil!
+        end
+      {% end %}
+    end
+
+    def initialize(@parent : Component?, **args)
+      apply_args(**args)
+      @handle = create_handle(@parent)
+      if par = @parent
+        NONOGL.set_parent(handle, par.handle)
+      end
+      if @handle != 0
+        GUI::BY_HANDLE[@handle] = self
+        NONOGL.set_visible(@handle, @visible)
+      end
+    end
+
+    def self.show(**args)
+      show(**args) { }
+    end
+
+    macro default_gui_property(item)
+      def self.show(def_value, **args)
+        show(**args, {{item}}: def_value)
+      end
+      def self.show(def_value, **args, &)
+        show(**args, {{item}}: def_value) { |x| yield(x) }
+      end
+    end
+
+    private def self.add_element(parent, **args)
+      item = new(parent, **args)
+      parent.children << item
+      item
+    end
+
+    def self.show(**args, &block)
+      if pass = GUI.render_pass
+        frame = pass.current_frame
+        key = GUI.key_from_args(args)
+        frame.check_key!(key)
+        item = frame.match(self, key)
+        if item.nil?
+          item = add_element(frame.owner, **args)
+          item.gui_key = key
+        end
+        frame.accept(item)
+        pass.enter_child(item) do
+          yield(item)
+        end
+        item.update_properties
+        return item
+      end
+
+      parent = STATE.cur_component[-1]?
+      existing_id = STATE.cur_index[-1]? || 0
+      if parent && existing_id == 0
+        parent.update_properties
+      end
+      case STATE.mode
+      when .build?
+        item = add_element(parent.not_nil!, **args)
+      else
+        if parent.nil? || parent.not_nil!.children.size <= existing_id
+          item = add_element(parent.not_nil!, **args)
+        else
+          old = parent.not_nil!.children[existing_id]
+          if old.class == self
+            item = old
+          else
+            item = add_element(parent.not_nil!, **args)
+          end
+        end
+      end
+      STATE.cur_component.push(item)
+      STATE.cur_index.push(0)
+      begin
+        yield(item)
+        item.truncate_children(STATE.cur_index[-1])
+        item.update_properties
+      ensure
+        STATE.cur_index.pop
+        STATE.cur_component.pop
+      end
+      STATE.cur_index[-1] = STATE.cur_index[-1] + 1
+      item
+    end
+
+    protected def truncate_children(new_count)
+      (@children.size - new_count).times { @children[-1].destroy } if @children.size > new_count
+    end
+
+    # Makes this component the stable host of a declarative region. The block
+    # is executed now and again on every invalidate; existing children are
+    # reused by class/key and their blocks are executed again.
+    def on_render(&block : ->)
+      raise "declarative render cannot be mounted from another render pass" if GUI.render_pass
+      raise "component is destroyed" unless @alive
+      @render_block = block
+      GUI.register_region(self)
+      render_now
+    end
+
+    def has_render_block?
+      !@render_block.nil?
+    end
+
+    # Requests one structural pass in the next frame. Cheap and idempotent;
+    # changes made through property setters do not need it.
+    def invalidate
+      return unless @alive && @render_block
+      GUI.invalidate_region(self)
+    end
+
+    # Runs the declarative block immediately. Normal application code should
+    # use #invalidate instead so several invalidation points coalesce.
+    def render_now
+      block = @render_block
+      raise "no declarative render block" unless block
+      raise "component is destroyed" unless @alive
+      raise "nested render pass is not supported" if GUI.render_pass
+      GUI.render_region(self, block)
+    end
+
+    def destroy
+      return unless @alive
+      @alive = false
+      GUI.unmark_property_dirty(self)
+      GUI.unregister_region(self)
+      @children.dup.each &.destroy
+      @children.clear
+      old_handle = @handle
+      @handle = 0_u64
+      if old_handle != 0
+        NONOGL.destroy(old_handle)
+        GUI::BY_HANDLE.delete(old_handle)
+      end
+      if par = @parent
+        par.children.delete(self)
+        @parent = nil
+      end
+    end
+
+    def focus
+      NONOGL.set_focus(@handle) if @alive && @handle != 0
+    end
+
+    # Z-order in nonogl is the node creation order: views, chrome, overlays,
+    # auth dialog. Raising would move an overlay above the auth dialog, so the
+    # old LCL workaround is intentionally a no-op here.
+    def bring_to_front
+    end
+
+    def reparent_to(component : Component)
+      NONOGL.set_parent(@handle, component.handle)
+      @parent = component
+    end
+
+    # Kept only for source compatibility with the LCL binding.
+    def lcl_parent_handle : UInt64
+      0_u64
+    end
+  end
+
+  # Components with native property changes not yet sent to the backend.
+  DIRTY_PROPERTIES = Set(Component).new
+  REGIONS = Set(Component).new
+  INVALID_REGIONS = Set(Component).new
+
+  def self.mark_property_dirty(component : Component)
+    DIRTY_PROPERTIES.add(component) if component.alive?
+  end
+
+  def self.unmark_property_dirty(component : Component)
+    DIRTY_PROPERTIES.delete(component)
+  end
+
+  def self.flush_property_updates
+    pending = DIRTY_PROPERTIES.to_a
+    DIRTY_PROPERTIES.clear
+    pending.each do |component|
+      next unless component.alive?
+      if component.handle == 0
+        # Keep window properties until the Form window has been created.
+        DIRTY_PROPERTIES.add(component) if component.is_a?(Form)
+      else
+        component.update_properties
+      end
+    end
+  end
+
+  def self.register_region(component : Component)
+    REGIONS.add(component)
+  end
+
+  def self.unregister_region(component : Component)
+    REGIONS.delete(component)
+    INVALID_REGIONS.delete(component)
+  end
+
+  def self.invalidate_region(component : Component)
+    INVALID_REGIONS.add(component)
+  end
+
+  def self.key_from_args(args) : Key?
+    value = args[:key]?
+    case value
+    when Nil    then nil
+    when String then value
+    when Int64  then value
+    when Int32  then value.to_i64
+    else             raise ArgumentError.new("key must be a String or an integer")
+    end
+  end
+
+  abstract class Customizable < Component
+  end
+
+  class Form < Customizable
+    property should_hide = false
+    getter was_shown = false
+    gui_property text : String = "", active: false
+    gui_property fullscreen : Bool = false
+
+    def initialize(**args)
+      @handle = 0_u64
+      @parent = nil
+      @changed = true
+      @alive = true
+      @text = ""
+      @fullscreen = false
+      @text_changed = false
+      @fullscreen_changed = false
+      @widget_visible = false
+      apply_args(**args)
+      STATE.forms_to_init << self
+    end
+
+    def gui
+    end
+
+    def show
+      @widget_visible = true
+      @should_hide = false
+      if @handle != 0
+        self.update_properties
+        NONOGL.show_window(@handle)
+        STATE.active_forms << self unless STATE.active_forms.includes?(self)
+      end
+    end
+
+    protected def actual_init
+      @handle = create_handle(@parent)
+      GUI::BY_HANDLE[@handle] = self
+      call_gui(ShowingMode::Build)
+    end
+
+    def hide
+      @widget_visible = false
+      @should_hide = true
+    end
+
+    protected def call_gui(mode)
+      STATE.mode = mode
+      STATE.cur_window = self
+      STATE.cur_component.push(self)
+      STATE.cur_index.push(0)
+      gui
+      update_properties
+      STATE.cur_index.pop
+      STATE.cur_component.pop
+      STATE.cur_window = nil
+    end
+
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_window
+    end
+
+    # Window-specific properties are not regular node properties.
+    def update_properties
+      return if @alive && @handle == 0
+      unless @alive
+        @changed = false
+        @text_changed = false
+        @fullscreen_changed = false
+        GUI.unmark_property_dirty(self)
+        return
+      end
+      if @text_changed
+        @text_changed = false
+        NONOGL.set_text(@handle, @text.to_unsafe)
+      end
+      if @fullscreen_changed
+        @fullscreen_changed = false
+        NONOGL.set_fullscreen(@handle, @fullscreen)
+      end
+      super
+    end
+
+    def text=(value : String)
+      @changed = true
+      @text_changed = true
+      @text = value
+      GUI.mark_property_dirty(self)
+    end
+
+    def fullscreen=(value : Bool)
+      @changed = true
+      @fullscreen_changed = true
+      @fullscreen = value
+      GUI.mark_property_dirty(self)
+    end
+  end
+
+  def self.redraw
+    STATE.redraw_all = true
+  end
+
+  # Convert a raw native event into the semantic events of the nonogui API and
+  # call the declarative handlers registered on the target components.
+  def self.dispatch_events
+    raw = RawEvent.new
+    while NONOGL.poll_event(pointerof(raw).as(Void*)) != 0
+      comp = BY_HANDLE[raw.node]?
+      next unless comp
+      case NONOGUI::RawEventType.new(raw.type)
+      when NONOGUI::RawEventType::Click
+        if h = comp.on_click
+          h.call(NONOGUI::ClickEvent.new(raw.type))
+        end
+      when NONOGUI::RawEventType::Change
+        if h = comp.on_change
+          len = raw.text_len.clamp(0, 127)
+          text = String.new(raw.text.to_unsafe, len)
+          h.call(NONOGUI::ChangeEvent.new(raw.type, len, text))
+        end
+      when NONOGUI::RawEventType::MouseButton
+        if h = comp.on_mouse_button
+          h.call(NONOGUI::MouseButtonEvent.new(raw.type, raw.x, raw.y, raw.button, raw.down != 0))
+        end
+      when NONOGUI::RawEventType::MouseMove
+        if h = comp.on_mouse_move
+          h.call(NONOGUI::MouseMoveEvent.new(raw.type, raw.x, raw.y, raw.shift))
+        end
+      when NONOGUI::RawEventType::MouseBorder
+        if h = comp.on_mouse_border
+          h.call(NONOGUI::MouseBorderEvent.new(raw.type, raw.down != 0))
+        end
+      when NONOGUI::RawEventType::Keyboard
+        if h = comp.on_keyboard
+          h.call(NONOGUI::KeyboardEvent.new(raw.type, raw.key, raw.down != 0))
+        end
+      when NONOGUI::RawEventType::Wheel
+        ev = NONOGUI::WheelEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.shift)
+        cur = comp
+        loop do
+          if h = cur.on_wheel
+            h.call(ev)
+            break
+          end
+          cur = cur.parent
+          break unless cur
+        end
+      when NONOGUI::RawEventType::Scroll
+        if h = comp.on_scroll
+          h.call(NONOGUI::ScrollEvent.new(raw.type, raw.x, raw.y, raw.delta, raw.key))
+        end
+      end
+    end
+  end
+
+  def self.run(mainform, &tick : Float64 -> Nil)
+    NONOGL.app_init
+    mainform.actual_init
+    STATE.forms_to_init.each { |f| f.actual_init unless f == mainform }
+    STATE.forms_to_init.clear
+    mainform.show
+    last = Time.instant
+    frame_no = 0
+    loop do
+      now = Time.instant
+      dt = (now - last).total_seconds
+      last = now
+      dt = 0.1 if dt > 0.1
+
+      tick.call(dt)
+
+      GUI.apply_updates
+      NONOGL.process
+      dispatch_events
+      break if NONOGL.quitting != 0
+      STATE.active_forms.reject! &.should_hide
+      STATE.forms_to_init.each { |f| f.actual_init }
+      STATE.forms_to_init.clear
+
+      frame_no += 1
+      spent = (Time.instant - now).total_seconds
+      budget = FRAME_TIME - spent
+      sleep budget.seconds if budget > 0.0005
+    end
+  end
+
+  def self.run(mainform)
+    run(mainform) { |_dt| }
+  end
+end

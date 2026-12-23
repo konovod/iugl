@@ -1,0 +1,291 @@
+require "./libnonogui"
+require "./base"
+
+module GUI
+  {% for typ in %i(Button Edit Label Panel CheckBox Memo ListBox ComboBox) %}
+    class {{typ.id}} < Component
+      gui_property font_name : String = "default"
+      gui_property font_size : Int32 = 0
+      gui_property font_color : UInt32 = 0
+      gui_property font_style : NONOGUI::FontStyle = NONOGUI::FontStyle::None
+      gui_property text : String = "", active: {{typ == :Edit || typ == :Memo || typ == :ComboBox}}
+      # :nodoc:
+      def create_handle(parent) : NONOGUI::MyComponent
+        NONOGL.create_{{typ.downcase.id}} parent.not_nil!.handle
+      end
+    end
+  {% end %}
+
+  {% for typ in %i(Scroll Flow Slider ProgressBar GLPanel Pages Picture) %}
+    class {{typ.id}} < Component
+      # :nodoc:
+      def create_handle(parent) : NONOGUI::MyComponent
+        NONOGL.create_{{typ.downcase.id}} parent.not_nil!.handle
+      end
+    end
+  {% end %}
+
+  {% for typ in %i(ImageButton ImageCheckBox) %}
+    class {{typ.id}} < Component
+      # :nodoc:
+      def create_handle(parent) : NONOGUI::MyComponent
+        NONOGL.create_picture parent.not_nil!.handle
+      end
+    end
+  {% end %}
+
+  {% for typ in %i(Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect) %}
+    class {{typ.id}} < Component
+      gui_property pen : UInt32 = 0, internal: pencolor
+      gui_property brush : UInt32 = 0xFFFFFFFF, internal: brushcolor
+      # pult: outline control
+      gui_property pen_width : Int32 = 1
+      gui_property pen_none : Bool = false
+      gui_property brush_none : Bool = false
+      # :nodoc:
+      def create_handle(parent) : NONOGUI::MyComponent
+        NONOGL.create_shape parent.not_nil!.handle, NONOGUI::ShapeType::{{typ.id}}
+      end
+    end
+  {% end %}
+
+  class FlowWrap < Component
+    # :nodoc:
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_flow_wrap parent.not_nil!.handle
+    end
+  end
+
+  {% for typ in %i(Button Edit Label Panel Scroll Flow Slider ProgressBar CheckBox Memo ListBox ComboBox GLPanel Pages Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Picture ImageButton ImageCheckBox) %}
+    class Customizable
+      def {{typ.downcase.id}}(def_value, **args, &)
+        {{typ.id}}.show(def_value, **args) do |x|
+          with x.as({{typ.id}}) yield(x.as({{typ.id}}))
+        end.as({{typ.id}})
+      end
+
+      def {{typ.downcase.id}}(def_value, **args)
+        {{typ.id}}.show(def_value, **args).as({{typ.id}})
+      end
+
+      def {{typ.downcase.id}}(**args, &)
+        {{typ.id}}.show(**args) do |x|
+          with x.as({{typ.id}}) yield(x.as({{typ.id}}))
+        end.as({{typ.id}})
+      end
+
+      def {{typ.downcase.id}}(**args)
+        {{typ.id}}.show(**args).as({{typ.id}})
+      end
+
+    end
+  {% end %}
+
+  class Flow
+    gui_property vertical : Bool = false
+    gui_property scrollable : Bool = false, internal: flow_scrollable
+    gui_property autowrap : Bool = false
+    gui_property border : Bool = false
+
+    def wrap
+      FlowWrap.show
+    end
+  end
+
+  class Label
+    default_gui_property text
+    # pult: exact pixel font and text placement
+    gui_property font_height : Int32 = 16
+    gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
+    gui_property text_layout : NONOGUI::TextLayout = NONOGUI::TextLayout::Top
+  end
+
+  class Button
+    default_gui_property text
+  end
+
+  class Panel
+    gui_property border : Bool = true
+    # pult: solid background and flicker-free repaint
+    gui_property color : UInt32 = 0x2C332F
+    gui_property double_buffered : Bool = true
+    # pult: mouse-transparent overlay (F3 metrics, tooltip)
+    gui_property click_through : Bool = false
+    # Scroll viewport: auto shows a bar only when children overflow.
+    gui_property vertical_scroll : Bool = true, internal: scroll_v, active: true
+    gui_property horizontal_scroll : Bool = true, internal: scroll_h, active: true
+    gui_property scrollbar_width : Int32 = 12, active: true
+
+    def scroll_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
+    end
+
+    def scroll_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
+    end
+
+    def scroll_max_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
+    end
+
+    def scroll_max_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
+    end
+
+    def scroll_to(x : Int32, y : Int32)
+      return if handle == 0
+      NONOGL.set_scroll_pos(handle, x, y)
+      GUI.mark_property_dirty(self)
+    end
+
+    # 0 in either dimension means "measure children automatically".
+    def scroll_content_size=(size : Tuple(Int32, Int32))
+      return if handle == 0
+      NONOGL.set_scroll_content_size(handle, size[0], size[1])
+    end
+
+    def ensure_visible(child : Component)
+      return if handle == 0 || child.handle == 0
+      NONOGL.scroll_into_view(handle, child.handle)
+    end
+
+    def scroll_interactive=(value : Bool)
+      NONOGL.set_scroll_interactive(handle, value) if handle != 0
+    end
+
+    # axis: 0 vertical, 1 horizontal; part: 0 track, 1 thumb, 2 hover, 3 active, 4 corner.
+    def set_scrollbar_image(axis : Int32, part : Int32, image_id : Int32,
+                            l : Int32 = 0, t : Int32 = 0, r : Int32 = 0, b : Int32 = 0,
+                            scale : Float32 = 1.0_f32)
+      NONOGL.set_scrollbar_image(handle, axis, part, image_id, l, t, r, b, scale) if handle != 0
+    end
+  end
+
+  class Scroll
+    gui_property vert_scroll : Bool = true
+    gui_property horiz_scroll : Bool = true
+    gui_property border : Bool = true
+  end
+
+  class ProgressBar
+    gui_property vertical : Bool = false
+    gui_property value : Int32 = 50
+    default_gui_property value
+  end
+
+  class Edit
+    default_gui_property text
+    # pult: pixel font, background and password masking
+    gui_property font_height : Int32 = 16
+    gui_property color : UInt32 = 0x333333
+    gui_property password_char : Int32 = 0
+    gui_property text_align : NONOGUI::TextAlign = NONOGUI::TextAlign::Left
+    gui_property border : Bool = true, internal: edit_border
+
+    # pult: ChangeEvent#text cannot be trusted (the pointer arrives truncated in
+    # the callback); read the native control instead. ui_component_get_text
+    # returns a stable buffer and Crystal copies it immediately.
+    def current_text : String
+      String.new(NONOGL.get_text(@handle))
+    end
+  end
+
+  class Memo
+    gui_property vert_scroll : Bool = false
+    gui_property horiz_scroll : Bool = false
+    gui_property autowrap : Bool = false
+    gui_property border : Bool = true
+  end
+
+  class Slider
+    gui_property vertical : Bool = false
+    gui_property value : Int32 = 50, active: true
+    default_gui_property value
+  end
+
+  class ListBox
+    gui_property index : Int32 = -1, active: true
+    gui_property border : Bool = true
+  end
+
+  class ComboBox
+    gui_property index : Int32 = -1, active: true
+    gui_property items : String = "", internal: all_lines
+  end
+
+  class CheckBox
+    gui_property checked : Bool = false, active: true
+    default_gui_property text
+  end
+
+  class Page < Component
+    gui_event Change, on_select
+    gui_property text : String = ""
+    default_gui_property text
+
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.pages_add_page parent.not_nil!.handle, @text
+    end
+  end
+
+  class Pages
+    gui_property index : Int32 = 0, active: true
+
+    def page(**args, &)
+      Page.show(**args) do |x|
+        with x.as(Page) yield(x.as(Page))
+      end.as(Page)
+    end
+
+    def page(**args)
+      Page.show(**args).as(Page)
+    end
+
+    def page(def_value, **args, &)
+      Page.show(def_value, **args) do |x|
+        with x.as(Page) yield(x.as(Page))
+      end.as(Page)
+    end
+
+    def page(def_value, **args)
+      Page.show(def_value, **args).as(Page)
+    end
+  end
+
+  record Image, handle : UInt32 do
+    def to_u32!
+      @handle
+    end
+  end
+
+  class Picture
+    gui_property image : Image = Image.new(0)
+    # pult: false draws 1:1 without StretchBlt (baked tiles and rows)
+    gui_property stretch : Bool = true
+    default_gui_property image
+  end
+
+  macro load_images(dir)
+    {{ run "./generate", dir }}
+    if NONOGL.load_images(RES::IMAGES_DIR, RES::IMAGES_CHECKSUM) <= 0
+      raise "Directory #{RES::IMAGES_DIR} does not exist or has no PNG images"
+    end
+  end
+
+  class GLPanel
+    @@current : GLPanel?
+
+    def gl_handle
+      NONOGL.glpanel_get_handle @handle
+    end
+
+    def render(&block)
+      unless @@current == self
+        NONOGL.glpanel_select @handle
+        @@current = self
+      end
+      yield
+      NONOGL.glpanel_swap_buffers @handle
+    end
+  end
+end

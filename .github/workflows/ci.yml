@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22.3
+      - name: Setup FPC
+        shell: pwsh
+        run: |
+          $fpc = Get-Command fpc.exe -ErrorAction SilentlyContinue
+          if (-not $fpc) {
+            Write-Host 'Installing Free Pascal...'
+            choco install lazarus --no-progress -y
+          }
+          $env:LAZARUS_DIR = 'C:\Lazarus'
+          Add-Content -Path $env:GITHUB_ENV -Value "LAZARUS_DIR=C:\Lazarus"
+      - name: Build native library
+        shell: pwsh
+        run: ./tools/build.ps1
+      - name: Crystal specs
+        shell: pwsh
+        run: ./tools/test-crystal.ps1
+      - name: Pascal smoke
+        shell: pwsh
+        run: ./tools/test-nonogl-pascal.ps1
+      - name: Examples
+        shell: pwsh
+        run: ./tools/test-examples.ps1
+      - name: Upload library artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: iugl-win64
+          path: |
+            bin/nonogl.dll
+            bin/nonogl.lib

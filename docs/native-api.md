@@ -1,0 +1,140 @@
+# nonogl — нативный C ABI и ограничения
+
+`nonogl` — замена LCL-ядра библиотеки `nonogui` (и Qt-ядра `nonoqt`). Идея
+та же: приложение на Crystal описывает дерево лёгких компонентов (`panel`,
+`label`, `picture`, `shape`, `edit`) свойствами и обработчиками, а нативная
+библиотека отвечает за окно, отрисовку, ввод и очередь событий. В отличие от
+LCL здесь нет отдельного окна на каждый компонент: одно окно Win32, один
+OpenGL-контекст и один батчер.
+
+Исходники нативного ядра — в `native/nonogl/`; заголовок ABI —
+[`native/nonogl/include/nonogl.h`](../native/nonogl/include/nonogl.h).
+
+## Публичный ABI
+
+Экспорт — `extern "C"`, `cdecl`, только C-типы; строки UTF-8. Узлы —
+`uint64_t` handle; после `ngl_destroy` узел невалиден. Цвета — `0xRRGGBBAA`.
+
+```text
+ngl_app_init / ngl_create_window / ngl_show_window / ngl_process / ngl_quit
+ngl_create_panel / ngl_create_label / ngl_create_picture / ngl_create_shape / ngl_create_edit
+ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
+ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
+ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
+ngl_set_parent / ngl_move_node / ngl_raise / ngl_destroy
+ngl_load_images / ngl_measure_text / ngl_set_font_mode / ngl_set_caret_enabled
+ngl_poll_event / ngl_capture_png / ngl_paint_count / ngl_pending_events
+```
+
+Полный список сигнатур и типов (`ngl_event`, `ngl_shape`, `ngl_align`,
+`ngl_valign`, `ngl_event_type`) — в `native/nonogl/include/nonogl.h`.
+
+### События
+
+`ngl_poll_event(ngl_event*)` возвращает `1`, если событие получено, и `0`,
+если очередь пуста. Типы: `NONE`, `CLICK`, `CHANGE`, `MOUSE_BUTTON`,
+`MOUSE_MOVE`, `MOUSE_BORDER`, `KEYBOARD`, `WHEEL`, а также `RESIZE` (изменился
+размер клиентской области; `x`/`y` — новые ширина и высота) и `CLOSE_REQUEST`
+(окно просит закрыться; используется в оконном режиме). В событии есть `node`,
+координаты, кнопка/клавиша, `delta`, `shift` (биты: 1 Shift, 2 Ctrl, 4 Alt),
+`down`, `text` (до 128 байт).
+Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые события в
+типизированные (`ClickEvent`, `MouseButtonEvent`, `MouseMoveEvent`,
+`ChangeEvent`, `MouseBorderEvent`, `KeyboardEvent`, `WheelEvent`) и
+диспетчеризует по `GUI::BY_HANDLE`.
+
+### Расширения относительно LCL-nonogui
+
+- цвета `0xRRGGBBAA` с альфой;
+- `ngl_set_click_through` = `hitTest = false` для узла и поддерева;
+- `ngl_raise` / `ngl_set_parent` без пересадки HWND;
+- `ngl_move_node(node, parent, index)` переставляет/вставляет узел в список детей
+  родителя по индексу, сохраняя handle, фокус и состояние узла; циклы и корень
+  отклоняются;
+- `ngl_capture_png` — детерминированный снимок кадра;
+- `ngl_set_font_mode`, `ngl_set_caret_enabled` — режим текста и каретки;
+- `ngl_paint_count`, `ngl_pending_events` — диагностика;
+- `ngl_measure_text` — измерение ширины строки для раскладки;
+- `ngl_set_fullscreen` — полный экран без рамки.
+
+### Расширения для редактора форм
+
+Добавлены отдельными экспортами; поведение `ngl_app_init` и «Пульта» по
+умолчанию не изменилось.
+
+- `ngl_app_init_windowed(title, w, h, minw, minh)` — обычное окно Win32 с
+  рамкой и изменяемым размером, без «поверх всех»; клиентская область
+  задаётся в `w`/`h`. `WM_SIZE` обновляет размер корня и viewport рендера и
+  порождает событие `RESIZE`. В этом режиме `WM_CLOSE` и Alt+F4 не завершают
+  процесс, а порождают `CLOSE_REQUEST`; закрывает приложение `ngl_quit`.
+- `ngl_set_cursor(kind)` — курсор окна: 0 стрелка, 1 рука, 2 I-beam,
+  3 горизонтальный размер, 4 вертикальный, 5/6 диагонали, 7 перемещение,
+  8 перекрестие.
+- `ngl_get_focus()` — узел `Edit` в фокусе (0, если фокуса нет);
+  `ngl_set_focus(0)` снимает фокус. `ngl_node_valid(node)` проверяет, что
+  handle ещё жив (нужно для очередей событий после перестроения UI).
+- `ngl_set_clip_children(node, value)` — управление обрезкой детей.
+- `ngl_set_viewport(node, enabled, scale, offx, offy)` — узел-вьюпорт:
+  его дети рисуются с преобразованием `screen = (pos + off) * scale` от
+  левого верхнего угла узла и обрезаются его прямоугольником. Служит для
+  масштаба и панорамы холста; текст и картинки масштабируются как
+  изображение.
+- `ngl_set_nine_slice(node, l, t, r, b, scale)` — 9-slice для картинки:
+  отступы в пикселях исходника, `scale` переводит их в пиксели узла
+  (обычно `logical / original`). Углы не растягиваются.
+- `ngl_load_texture(path)` — загрузить PNG во время работы и получить
+  индекс текстуры (`-1` при ошибке); `ngl_free_texture(id)` освобождает её.
+  `ngl_set_image(node, id)` принимает и такие индексы.
+- `ngl_pick_folder(title, initial)`, `ngl_pick_project(title, initial)` и
+  `ngl_pick_png(title, initial)` — современные системные диалоги (Windows
+  Vista+ `IFileOpenDialog`) выбора каталога, файла `project.xml` и PNG.
+  `initial` — стартовый UTF-8 каталог (пустая строка — по умолчанию).
+  Возвращают указатель на статический UTF-8 буфер (действителен до
+  следующего вызова) или пустую строку при отмене. Диалог выбора каталога
+  и файла имеют адресную строку и позволяют вставить путь.
+- `ngl_request_render()` и `ngl_wait_process(timeout_ms)` — режим отрисовки
+  по требованию для редактора: `wait_process` забирает сообщения окна,
+  разбирает ввод и рисует кадр только если были сообщения/события или
+  запрошен кадр; иначе ждёт `timeout_ms` миллисекунд. `ngl_process` и
+  непрерывный цикл «Пульта» не изменились.
+
+Совместимость с LCL-версией — на уровне назначения операций и Crystal-DSL
+`GUI::Form`/`Panel`/`Label`/`Picture`/`Edit`/`Rect`, а не бинарная
+совместимость DLL. Не реализованы неиспользуемые виджеты (`Button`,
+`CheckBox`, `Memo`, `ListBox`, `ComboBox`, `Scroll`, `Flow`, `Slider`,
+`ProgressBar`, `Pages`, `GLPanel`); для них оставлены no-op экспорты, чтобы
+старый DSL компилировался.
+
+Панели поддерживают прокрутку: по умолчанию `Auto` по обеим осям, режим,
+ширина, размер контента, позиция, `scroll_into_view` и ассеты полос задаются
+`ngl_*scroll*` (см. [`scroll.md`](scroll.md)). Добавлено событие
+`NGL_EVT_SCROLL = 10`. LCL-совместимый виджет `Scroll` остаётся no-op.
+
+## Сборка
+
+`tools/build-native.ps1` (FPC 3.2.2 x86_64-win64):
+
+```text
+fpc -Twin64 -Mdelphi -O2 -Xs -vew -WG -Fu native/nonogl/src nonogl.lpr
+gendef nonogl.dll
+dlltool -k -d nonogl.def -l bin/nonogl.lib   (или lib.exe /def /machine:x64)
+```
+
+Результат: `bin/nonogl.dll` (~0.47 МБ) и `bin/nonogl.lib`. Путь к FPC
+переопределяется `LAZARUS_DIR`, к mingw — `MINGW_DIR`. Для поставки
+достаточно `nonogl.dll` рядом с `.exe`. Подробнее о полной сборке —
+в [`build.md`](build.md).
+
+## Ограничения
+
+- Одно окно на процесс; многомонийность и многоконность не реализованы.
+- Нет layout-менеджеров: координаты абсолютные, как в nonogui.
+- Текст однострочный, без переноса; кернинг не применяется (ширины строк
+  отличаются от FMX на 1–2 %). Глифы растеризуются GDI в целых позициях.
+- `Edit`: нет IME, выделения мышью и Ctrl+C/V; для пароля из ТЗ достаточно.
+- Полная перерисовка кадра (без dirty regions): на 200 плитках это дёшево
+  благодаря батчеру; при необходимости оптимизируется отдельно.
+- API не потокобезопасен: все вызовы — из GUI-потока.
+- DPI-масштабирование не адаптивное: макет фиксирован 1920×1080 (ТЗ требует
+  100 % DPI).
+- Поддерживается только Windows (Win32 + WGL, OpenGL 3.3 core).
