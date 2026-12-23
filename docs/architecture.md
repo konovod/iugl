@@ -38,7 +38,8 @@ src/nonogl/               Crystal-биндинги и DSL
   libnonogui.cr           сырые биндинги NONOGL (C ABI) и типы событий
   base.cr                 GUI::Component, GUI::Form, GUI.run, диспетчер событий
   declarative.cr          декларативные области: повтор DSL, ключи, сверка, invalidate
-  elements.cr             GUI::Panel/Label/Edit/Picture/фигуры, load_images
+  elements.cr             GUI::Panel/Scroll/Flow/Button/CheckBox/ListBox/Slider/ProgressBar, load_images
+  skins.cr                GUI::Skinnable и таблицы частей PNG-скинов
   custom.cr               ImageButton, indirect_gui_property
   fragment.cr             GUI::Fragment
   generate.cr             генерация RES::* по PNG в resources/
@@ -55,12 +56,18 @@ spec/                     headless-спеки Crystal-рантайма
   `SDL_GL_SetSwapInterval(1)`. На экране 1920×1080 — безрамочный полный экран
   поверх панели задач; на другом размере — фиксированное окно 1920×1080 по
   центру. `Alt+F4` закрывает приложение (в windowed-режиме — `CLOSE_REQUEST`).
-- **Retained-дерево узлов**: `Panel`, `Label`, `Picture`, `Shape` (ellipse,
+- **Retained-дерево узлов**: `Panel`, `Scroll`, `Flow`, `Label`, `Button`,
+  `CheckBox`, `ListBox`, `Slider`, `ProgressBar`, `Picture`, `Shape` (ellipse,
   rect, round-rect, tria-up/down/left/right, diamond), `Edit`. Свойства:
   координаты, видимость, `enabled`, родитель, z-порядок (порядок создания),
   `clipChildren`, `clickThrough`, цвета `0xRRGGBBAA`, рамка, прозрачность,
-  шрифт, выравнивание, перо/кисть, картинка, маска пароля, фокус. Узлы —
-  `uint64_t` handle; после `ngl_destroy` узел невалиден.
+  шрифт, выравнивание, перо/кисть, картинка, маска пароля, фокус, скины-части.
+  Узлы — `uint64_t` handle; после `ngl_destroy` узел невалиден.
+- **Прокрутка и раскладка**: прокручиваются только `Scroll` и `Flow` с
+  `scrollable=true` (`Panel` — никогда). `Flow` автоматически раскладывает
+  видимых детей по горизонтали/вертикали с `autowrap`; `EnsureLayouts`
+  пересчитывает раскладку перед вводом, отрисовкой и hit-test. `ListBox` сам
+  прокручивает строки колесом.
 - **Отрисовка** — полная перерисовка видимого дерева каждый кадр одним
   GL-батчером (solid / RGBA-текстура / маска / LCD-текст, один шейдер,
   динамический VBO). Клип детей — `glScissor`. Настоящая альфа-смесь,
@@ -83,13 +90,17 @@ spec/                     headless-спеки Crystal-рантайма
   `evChar`, BMP). Ядро делает hit-test по дереву (z-порядок, clip, `visible`,
   `enabled`, `clickThrough`), захватывает указатель при drag, шлёт
   `MouseBorder` по пути узлов, `Click` — только при отпускании на том же узле
-  без смещения > 4 px. `Edit` — собственный: фокус, каретка, маска `•`
+  без смещения > 4 px. `CheckBox` переключается по клику, `ListBox` выбирает
+  строку нажатием и прокручивает список колесом, `Slider` перетягивается
+  указателем; их `Change` несёт значение в `value` (поле `button` события).
+  `Edit` — собственный: фокус, каретка, маска `•`
   (U+2022), Backspace/Delete/стрелки/Home/End, Ctrl+A, ввод цифр/латиницы/
   кириллицы, длина до 120 байт, событие `Change`. `Enter`/`Esc` дополнительно
-  приходят окну. Колесо мыши всплывает по родителям в Crystal-обёртке.
-  прокидывает смещение, обрезку, колесо, ползунок, дорожку и событие прокрутки
-  (см. [`scroll.md`](scroll.md)); альфа-смешивание, клип и вложенные панели
-  работают через тот же обход дерева.
+  приходят окну. Колесо мыши прокручивает ближайший `Scroll`/`Flow` (или
+  список `ListBox`) и иначе всплывает к внешнему контейнеру; общий обход
+  дерева применяет смещение, обрезку, ползунок, дорожку и событие прокрутки
+  (см. [`scroll.md`](scroll.md)); альфа-смешивание, клип и вложенные
+  контейнеры работают через тот же обход дерева.
 - **Диалоги** — Windows `IFileOpenDialog` (OLE) или GTK3
   `GtkFileChooserDialog`; оба возвращают UTF-8-путь в статическом буфере.
 - **Снимки** — `ngl_capture_png` перерисовывает дерево в back buffer, читает
@@ -138,7 +149,8 @@ spec/                     headless-спеки Crystal-рантайма
 ## Текущие ограничения
 
 - Одно окно на процесс; многомонийность и многоконность не реализованы.
-- Нет layout-менеджеров: координаты абсолютные, как в nonogui.
+- Нет layout-менеджеров, кроме `Flow`; у остальных контролов координаты
+  абсолютные, как в nonogui.
 - Полная перерисовка кадра (без dirty regions): на 200 плитках дёшево за
   счёт батчера, на паузе CPU всё равно нагружается отрисовкой.
 - Текст без кернинга и переноса; `Edit` без IME, выделения мышью и
@@ -148,16 +160,15 @@ spec/                     headless-спеки Crystal-рантайма
 - Платформы — Windows (Win32 + WGL + GDI) и Linux x86_64 (SDL2 + OpenGL +
   GTK3 + FreeType/Fontconfig); нативный Wayland-бэкенд без SDL не делался.
   Подробности Linux — [`linux.md`](linux.md).
-- Реализовано подмножество nonogui, нужное приложениям; остальные
-  виджеты имеют no-op экспорты для совместимости DSL.
+- Реализовано подмножество nonogui: `Button`, `CheckBox`, `ListBox`, `Flow`,
+  `Slider`, `ProgressBar`, `Scroll`; оставшиеся (`Memo`, `ComboBox`, `Pages`,
+  `GLPanel`) имеют no-op экспорты для совместимости DSL.
 
 ## Возможные направления улучшений
 
 Фиксируются здесь как кандидаты, а не как обязательства этапа:
 
-- портирование недостающих виджетов (`Button`, `CheckBox`, `Memo`,
-  `ListBox`, `ComboBox`, `Scroll`, `Flow`, `Slider`, `ProgressBar`,
-  `Pages`, `GLPanel`);
+- портирование оставшихся виджетов (`Memo`, `ComboBox`, `Pages`, `GLPanel`);
 - качество текста (кернинг, перенос строк, IME/буфер обмена в `Edit`);
 - оптимизация отрисовки (dirty regions/частичная перерисовка);
 - переносимость (другие ОС/бэкенды окна) и адаптивный DPI.

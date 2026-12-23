@@ -6,6 +6,8 @@
 ;
 LIBRARY "NONOGL.dll"
 EXPORTS
+ngl_get_part_image
+ngl_set_part_image
 ngl_set_scrollbar_image
 ngl_get_scroll_h
 ngl_get_scroll_v
@@ -101,6 +103,13 @@ ngl_set_h
 ngl_set_w
 ngl_set_y
 ngl_set_x
+ngl_create_scroll
+ngl_create_progressbar
+ngl_create_slider
+ngl_create_flow
+ngl_create_listbox
+ngl_create_checkbox
+ngl_create_button
 ngl_create_edit
 ngl_create_shape
 ngl_create_picture

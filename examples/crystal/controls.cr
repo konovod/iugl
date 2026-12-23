@@ -1,0 +1,39 @@
+require "nonogl"
+
+# Shows the added controls and the PNG skin API. Run from the repository root:
+#   crystal run examples/crystal/controls.cr
+class ControlsForm < GUI::Form
+  def gui
+    on_render do
+      panel(x: 0, y: 0, width: 900, height: 600, color: 0x20252BFF_u32, border: false) do
+        button(text: "Button", x: 30, y: 30, width: 140, height: 40)
+        checkbox(text: "CheckBox", x: 30, y: 90, width: 180, height: 28)
+        listbox(items: "One\nTwo\nThree", index: 1, x: 30, y: 140, width: 220, height: 120)
+        slider(value: 65, x: 300, y: 40, width: 220, height: 32)
+        progressbar(value: 40, x: 300, y: 100, width: 220, height: 24)
+
+        flow(x: 30, y: 300, width: 400, height: 120, border: true, scrollable: true) do
+          panel(width: 150, height: 80, color: 0xE06C75FF_u32)
+          panel(width: 150, height: 80, color: 0x98C379FF_u32)
+          panel(width: 150, height: 80, color: 0xE5C07BFF_u32)
+        end
+
+        scroll(x: 480, y: 300, width: 300, height: 160, border: true) do
+          panel(width: 500, height: 400, color: 0x5A4A2AFF_u32)
+        end
+
+        # Skins are optional PNG textures (RES::* or NONOGL.load_texture).
+        tex = NONOGL.load_texture("spec/fixtures/test.png".to_unsafe)
+        if tex >= 0
+          img = GUI::Image.new(tex.to_u32)
+          btn = button(text: "Skinned", x: 560, y: 40, width: 140, height: 40)
+          btn.set_skin_image(:normal, img, 4, 4, 4, 4, 1.0_f32)
+          slider(value: 50, x: 560, y: 100, width: 180, height: 32)
+            .set_skin_image(:thumb, img, 2, 2, 2, 2, 0.5_f32)
+        end
+      end
+    end
+  end
+end
+
+GUI.run(ControlsForm.new(text: "iugl controls", width: 900, height: 600))

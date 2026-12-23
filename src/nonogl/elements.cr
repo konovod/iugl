@@ -44,7 +44,7 @@ module GUI
     end
   {% end %}
 
-  {% for typ in %i(Scroll Flow Slider ProgressBar GLPanel Pages Picture) %}
+  {% for typ in %i(GLPanel Pages Picture) %}
     class {{typ.id}} < Component
       # :nodoc:
       def create_handle(parent) : NONOGUI::MyComponent
@@ -88,7 +88,7 @@ module GUI
   class FlowWrap < Component
     # :nodoc:
     def create_handle(parent) : NONOGUI::MyComponent
-      NONOGL.create_flow_wrap parent.not_nil!.handle
+      NONOGL.create_flow parent.not_nil!.handle
     end
   end
 
@@ -117,13 +117,61 @@ module GUI
     end
   {% end %}
 
-  class Flow
+  module ScrollApi
+    def scroll_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
+    end
+
+    def scroll_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_y(h)
+    end
+
+    def scroll_max_x : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_x(h)
+    end
+
+    def scroll_max_y : Int32
+      (h = handle) == 0 ? 0 : NONOGL.get_scroll_max_y(h)
+    end
+
+    def scroll_to(x : Int32, y : Int32)
+      return if handle == 0
+      NONOGL.set_scroll_pos(handle, x, y)
+    end
+
+    def scroll_content_size=(size : Tuple(Int32, Int32))
+      return if handle == 0
+      NONOGL.set_scroll_content_size(handle, size[0], size[1])
+    end
+
+    def scroll_interactive=(value : Bool)
+      NONOGL.set_scroll_interactive(handle, value) if handle != 0
+    end
+
+    # axis: 0 vertical, 1 horizontal; part: 0 track, 1 thumb, 2 hover, 3 active, 4 corner.
+    def set_scrollbar_image(axis : Int32, part : Int32, image_id : Int32,
+                            l : Int32 = 0, t : Int32 = 0, r : Int32 = 0, b : Int32 = 0,
+                            scale : Float32 = 1.0_f32)
+      NONOGL.set_scrollbar_image(handle, axis, part, image_id, l, t, r, b, scale) if handle != 0
+    end
+  end
+
+  class Flow < Component
     include FillParentDefaults
+    include Skinnable
+    include FlowSkin
+    include ScrollApi
 
     gui_property vertical : Bool = false
     gui_property scrollable : Bool = false, internal: flow_scrollable
     gui_property autowrap : Bool = false
+    gui_property scrollbar_width : Int32 = 12, active: true
     gui_property border : Bool = false
+
+    # :nodoc:
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_flow parent.not_nil!.handle
+    end
 
     def wrap
       FlowWrap.show
@@ -182,7 +230,12 @@ module GUI
   end
 
   class Button
+    include Skinnable
+    include ButtonSkin
+
     default_gui_property text
+    gui_property color : UInt32 = 0x2C332F
+    gui_property border : Bool = true
 
     protected def default_width : Int32
       parent_width_or(DEFAULT_FIELD_WIDTH)
@@ -198,10 +251,47 @@ module GUI
     gui_property double_buffered : Bool = true
     # pult: mouse-transparent overlay (F3 metrics, tooltip)
     gui_property click_through : Bool = false
+  end
+
+  class Scroll < Panel
     # Scroll viewport: auto shows a bar only when children overflow.
     gui_property vertical_scroll : Bool = true, internal: scroll_v, active: true
     gui_property horizontal_scroll : Bool = true, internal: scroll_h, active: true
     gui_property scrollbar_width : Int32 = 12, active: true
+
+    # :nodoc:
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_scroll parent.not_nil!.handle
+    end
+
+    # Legacy aliases kept for the old Scroll DSL.
+    def vert_scroll : Bool
+      vertical_scroll
+    end
+
+    def vert_scroll=(value : Bool)
+      self.vertical_scroll = value
+    end
+
+    def horiz_scroll : Bool
+      horizontal_scroll
+    end
+
+    def horiz_scroll=(value : Bool)
+      self.horizontal_scroll = value
+    end
+
+    private def apply_extra_args(**args)
+      super(**args)
+      v = args[:vert_scroll]?
+      unless v.nil?
+        self.vertical_scroll = v
+      end
+      v = args[:horiz_scroll]?
+      unless v.nil?
+        self.horizontal_scroll = v
+      end
+    end
 
     def scroll_x : Int32
       (h = handle) == 0 ? 0 : NONOGL.get_scroll_x(h)
@@ -248,17 +338,12 @@ module GUI
     end
   end
 
-  class Scroll
-    include FillParentDefaults
+  class ProgressBar < Component
+    include Skinnable
+    include ProgressBarSkin
 
-    gui_property vert_scroll : Bool = true
-    gui_property horiz_scroll : Bool = true
-    gui_property border : Bool = true
-  end
-
-  class ProgressBar
     gui_property vertical : Bool = false
-    gui_property value : Int32 = 50
+    gui_property value : Int32 = 50, active: true
     default_gui_property value
 
     protected def default_width : Int32
@@ -267,6 +352,11 @@ module GUI
 
     protected def default_height : Int32
       24
+    end
+
+    # :nodoc:
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_progressbar parent.not_nil!.handle
     end
   end
 
@@ -317,7 +407,10 @@ module GUI
     end
   end
 
-  class Slider
+  class Slider < Component
+    include Skinnable
+    include SliderSkin
+
     gui_property vertical : Bool = false
     gui_property value : Int32 = 50, active: true
     default_gui_property value
@@ -325,14 +418,28 @@ module GUI
     protected def default_width : Int32
       parent_width_or(DEFAULT_BAR_WIDTH)
     end
+
+    # :nodoc:
+    def create_handle(parent) : NONOGUI::MyComponent
+      NONOGL.create_slider parent.not_nil!.handle
+    end
   end
 
-  class ListBox
+  class ListBox < Component
+    include Skinnable
+    include ListBoxSkin
+
+    gui_property items : String = "", internal: all_lines
     gui_property index : Int32 = -1, active: true
     gui_property border : Bool = true
+    gui_property color : UInt32 = 0x2C332F
 
     protected def default_width : Int32
       parent_width_or(DEFAULT_FIELD_WIDTH)
+    end
+
+    def items=(values : Array(String))
+      self.items = values.join("\n")
     end
   end
 
@@ -346,7 +453,11 @@ module GUI
   end
 
   class CheckBox
+    include Skinnable
+    include CheckBoxSkin
+
     gui_property checked : Bool = false, active: true
+    gui_property color : UInt32 = 0x2C332F
     default_gui_property text
   end
 

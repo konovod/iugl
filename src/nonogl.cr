@@ -1,6 +1,7 @@
 require "./nonogl/base"
 require "./nonogl/declarative"
 require "./nonogl/helpers"
+require "./nonogl/skins"
 require "./nonogl/elements"
 require "./nonogl/fragment"
 require "./nonogl/custom"

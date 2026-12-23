@@ -61,11 +61,11 @@ end.
   `OnMouseUp`, `Tag`, `Invalidate` (no-op: nonogl перерисовывает кадр целиком).
   Владеет дочерними объектами и освобождает их вместе с собой.
 - `TNgPanel` — панель-контейнер: `Color` (`#RRGGBBAA`), `Border`,
-  `ClipChildren`.
+  `ClipChildren`. Свойства прокрутки `TNgPanel` теперь не действуют: прокрутка
+  есть только у `Scroll`/`Flow` (см. ниже).
 - `TNgForm` — корневая панель приложения; добавляет `OnKeyDown`, `OnClose`,
-  `Close` и по умолчанию отключает прокрутку (`VerticalScroll`/`HorizontalScroll
-  = False`), чтобы всплывающие элементы и подсказки не создавали полосы у окна.
-  Клавиши приходят в активную форму, включая Enter/Esc и функциональные.
+  `Close`. Клавиши приходят в активную форму, включая Enter/Esc и
+  функциональные.
 - `TNgLabel` — подпись: `Caption`, `FontName`, `FontSize` (в единицах
   редактора), `FontColor`, `Bold`, `HAlign`/`VAlign`.
 - `TNgImage` — картинка: `LoadAsset`, `Configure` (растяжение, 9-slice,
@@ -81,6 +81,18 @@ end.
   отсутствии обычного — цвет фона.
 - `TNgTimer` — `Interval`, `Enabled`, `OnTimer`; обслуживается циклом
   приложения.
+
+Добавлены `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`, `ProgressBar`,
+`Scroll` и PNG-скины (`set_skin_image`/`ngl_set_part_image`); `Panel` больше
+не прокручивается. Новые native-контролы доступны из Pascal через сырой ABI
+(`nonogl_api.pas`: `ngl_create_button`, `ngl_create_checkbox`,
+`ngl_create_listbox`, `ngl_create_flow`, `ngl_create_slider`,
+`ngl_create_progressbar`, `ngl_create_scroll`, `ngl_set_part_image` и т.д.) и
+описаны в [`controls.md`](controls.md). OOP-классов для них в `nonogl_ui.pas`
+пока нет; существующий `TNgButton` остаётся составным, а свойства прокрутки
+`TNgPanel` (`VerticalScroll`/`HorizontalScroll`) теперь не действуют, т.к.
+прокрутка есть только у `Scroll`/`Flow`. Подробности API — в
+[`controls.md`](controls.md) и [`scroll.md`](scroll.md).
 
 Цвета — `TNgColor` (`RRGGBBAA`), функции `NgColor('#RRGGBBAA')` и
 `NGRGB(r, g, b)`; alpha сохраняется. Путь к ассету — `NgAssetPath('file.png')`

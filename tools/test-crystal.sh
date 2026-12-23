@@ -19,4 +19,4 @@ export LD_LIBRARY_PATH="$BIN${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PATH="$BIN:$PATH"
 export NONOGL_HEADLESS=1
 cd "$ROOT"
-"$CRYSTAL_BIN" spec spec/reactive_spec.cr spec/scroll_spec.cr spec/defaults_spec.cr --no-color
+"$CRYSTAL_BIN" spec spec/reactive_spec.cr spec/scroll_spec.cr spec/defaults_spec.cr spec/controls_spec.cr --no-color

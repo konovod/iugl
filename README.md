@@ -12,7 +12,7 @@ GUI-фреймворков.
 | Путь | Что это |
 | --- | --- |
 | `native/nonogl/` | Нативное ядро: Win32 + WGL (Windows) и SDL2 + OpenGL + GTK3 (Linux), дерево узлов, hit-test, события, GL-батчер, текст GDI/FreeType, PNG-текстуры, `Edit`, снимок кадра. C ABI в `include/nonogl.h`. |
-| `src/nonogl/` | Crystal-биндинг `NONOGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Label`, `Picture`, `Edit`, фигуры, события, скролл). Точка входа — `src/nonogl.cr`. |
+| `src/nonogl/` | Crystal-биндинг `NONOGL` и декларативный DSL `GUI::*` (`Form`, `Fragment`, `Panel`, `Scroll`, `Flow`, `Label`, `Button`, `CheckBox`, `ListBox`, `Slider`, `ProgressBar`, `Picture`, `Edit`, фигуры, события, PNG-скины). Точка входа — `src/nonogl.cr`. |
 | `pascal/nonogl/` | Pascal-обёртка `nonogl_api.pas` + `nonogl_ui.pas` поверх `nonogl` без LCL. |
 | `examples/` | Минимальные примеры на Crystal и Pascal. |
 | `spec/` | Headless-спеки Crystal-рантайма. |
@@ -66,6 +66,8 @@ GUI.run(HelloForm.new(text: "hello", width: 640, height: 480))
 16 px и пересчитывает ширину/высоту при изменении `text` и шрифта; `Panel` и контейнеры при
 создании получают размер родителя. Явные `width`/`height` (включая `0`) фиксируют ось и
 отключают для неё умолчание. `font_height` остаётся совместимым alias для `font_size`.
+Прокрутка есть у `Scroll` и `Flow`; `Panel` не прокручивается. Новые контролы и
+кастомизация вида PNG-ассетами описаны в [`docs/controls.md`](docs/controls.md).
 
 ## Использование из Pascal
 
@@ -82,7 +84,8 @@ uses SysUtils, nonogl_ui;
 - [`docs/architecture.md`](docs/architecture.md) — устройство ядра и Crystal-слоя.
 - [`docs/native-api.md`](docs/native-api.md) — C ABI и экспорты.
 - [`docs/reactive-model.md`](docs/reactive-model.md) — декларативный `on_render`, ключи, `invalidate`.
-- [`docs/scroll.md`](docs/scroll.md) — прокрутка панелей.
+- [`docs/controls.md`](docs/controls.md) — `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`, `ProgressBar` и PNG-скины.
+- [`docs/scroll.md`](docs/scroll.md) — прокрутка `Scroll` и `Flow`.
 - [`docs/pascal-wrapper.md`](docs/pascal-wrapper.md) — Pascal-обёртка.
 - [`docs/build.md`](docs/build.md) — сборка и проверки.
 - [`docs/linux.md`](docs/linux.md) — Linux-бэкенд: зависимости, SDL2/GTK3/FreeType и ограничения.

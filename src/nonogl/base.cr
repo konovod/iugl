@@ -581,7 +581,7 @@ module GUI
         if h = comp.on_change
           len = raw.text_len.clamp(0, 127)
           text = String.new(raw.text.to_unsafe, len)
-          h.call(NONOGUI::ChangeEvent.new(raw.type, len, text))
+          h.call(NONOGUI::ChangeEvent.new(raw.type, raw.button, text))
         end
       when NONOGUI::RawEventType::MouseButton
         if h = comp.on_mouse_button

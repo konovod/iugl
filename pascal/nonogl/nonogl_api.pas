@@ -38,6 +38,49 @@ const
   NGL_EVT_WHEEL = 7;
   NGL_EVT_RESIZE = 8;
   NGL_EVT_CLOSE_REQUEST = 9;
+  NGL_EVT_SCROLL = 10;
+
+  NGL_BUTTON_PART_NORMAL = 0;
+  NGL_BUTTON_PART_HOVER = 1;
+  NGL_BUTTON_PART_PRESSED = 2;
+  NGL_BUTTON_PART_DISABLED = 3;
+
+  NGL_CHECKBOX_PART_BOX = 0;
+  NGL_CHECKBOX_PART_BOX_HOVER = 1;
+  NGL_CHECKBOX_PART_BOX_PRESSED = 2;
+  NGL_CHECKBOX_PART_BOX_CHECKED = 3;
+  NGL_CHECKBOX_PART_BOX_CHECKED_HOVER = 4;
+  NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED = 5;
+  NGL_CHECKBOX_PART_BOX_DISABLED = 6;
+  NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED = 7;
+  NGL_CHECKBOX_PART_CHECK = 8;
+
+  NGL_LISTBOX_PART_BACKGROUND = 0;
+  NGL_LISTBOX_PART_ROW = 1;
+  NGL_LISTBOX_PART_ROW_HOVER = 2;
+  NGL_LISTBOX_PART_ROW_SELECTED = 3;
+  NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4;
+  NGL_LISTBOX_PART_ROW_DISABLED = 5;
+
+  NGL_FLOW_PART_BACKGROUND = 0;
+
+  NGL_SLIDER_PART_TRACK = 0;
+  NGL_SLIDER_PART_TRACK_V = 1;
+  NGL_SLIDER_PART_FILL = 2;
+  NGL_SLIDER_PART_FILL_V = 3;
+  NGL_SLIDER_PART_THUMB = 4;
+  NGL_SLIDER_PART_THUMB_V = 5;
+  NGL_SLIDER_PART_THUMB_HOVER = 6;
+  NGL_SLIDER_PART_THUMB_HOVER_V = 7;
+  NGL_SLIDER_PART_THUMB_PRESSED = 8;
+  NGL_SLIDER_PART_THUMB_PRESSED_V = 9;
+  NGL_SLIDER_PART_THUMB_DISABLED = 10;
+  NGL_SLIDER_PART_THUMB_DISABLED_V = 11;
+
+  NGL_PROGRESSBAR_PART_TRACK = 0;
+  NGL_PROGRESSBAR_PART_TRACK_V = 1;
+  NGL_PROGRESSBAR_PART_FILL = 2;
+  NGL_PROGRESSBAR_PART_FILL_V = 3;
 
   NGL_EVENT_TEXT_MAX = 128;
 
@@ -76,6 +119,13 @@ function ngl_create_label(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_picture(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_shape(parent: TnglNode; shape: Int32): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_edit(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_button(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_checkbox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_listbox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_flow(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_slider(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_progressbar(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
+function ngl_create_scroll(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 
 procedure ngl_set_x(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_y(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
@@ -122,6 +172,17 @@ procedure ngl_set_focus(node: TnglNode); cdecl; external NGL_LIB;
 procedure ngl_set_image(node: TnglNode; image_id: LongWord); cdecl; external NGL_LIB;
 procedure ngl_set_margin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_childmargin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_value(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_checked(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_index(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_lines_count(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_line(node: TnglNode; index: Int32; value: PAnsiChar); cdecl; external NGL_LIB;
+procedure ngl_set_all_lines(node: TnglNode; value: PAnsiChar); cdecl; external NGL_LIB;
+procedure ngl_set_vertical(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_flow_scrollable(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+function ngl_get_value(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_get_index(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_get_checked(node: TnglNode): Int32; cdecl; external NGL_LIB;
 
 function ngl_load_images(directory, checksum_ignored: PAnsiChar): Int32; cdecl; external NGL_LIB;
 function ngl_measure_text(font_name: PAnsiChar; height, bold: Int32; text: PAnsiChar): Int32; cdecl; external NGL_LIB;
@@ -159,6 +220,9 @@ function ngl_get_scroll_v(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_scroll_h(node: TnglNode): Int32; cdecl; external NGL_LIB;
 procedure ngl_set_scrollbar_image(node: TnglNode; axis, part, image_id: Int32;
   l, t, r, b: Int32; scale: Single); cdecl; external NGL_LIB;
+procedure ngl_set_part_image(node: TnglNode; part, image_id: Int32;
+  l, t, r, b: Int32; scale: Single); cdecl; external NGL_LIB;
+function ngl_get_part_image(node: TnglNode; part: Int32): Int32; cdecl; external NGL_LIB;
 
 implementation
 

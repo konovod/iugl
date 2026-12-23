@@ -1,5 +1,28 @@
 ## 2026-12-23
 
+### Контролы Button/CheckBox/ListBox/Flow/Slider/ProgressBar, Scroll и PNG-скины
+
+- Native-ядро: новые узлы `nkButton`, `nkCheckBox`, `nkListBox`, `nkFlow`,
+  `nkSlider`, `nkProgressBar`, `nkScroll`; создание через
+  `ngl_create_button`/`checkbox`/`listbox`/`flow`/`slider`/`progressbar`/`scroll`.
+- `Flow` раскладывает детей (горизонтально/вертикально, `autowrap`,
+  `scrollable`); `ListBox` хранит строки (`ngl_set_all_lines`/`set_line`),
+  выбирает строку и прокручивается колесом; `Slider` и `ProgressBar` работают
+  со значением `0..100`; `CheckBox` переключается и шлёт `Change`.
+- Прокрутка теперь только у `Scroll` и `Flow`; `Panel` всегда без прокрутки.
+  `GUI::Scroll` наследует `Panel` и несёт свойства прокрутки; старые имена
+  `vert_scroll`/`horiz_scroll` — алиасы.
+- PNG-скины: `ngl_set_part_image`/`ngl_get_part_image` (9-slice, состояния,
+  цепочки отката) и Crystal-методы `set_skin_image`/`clear_skin_image`/
+  `skin_image_id` у `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
+  `ProgressBar`.
+- Crystal: `ChangeEvent#value` теперь берётся из поля `button` native-события
+  (индекс `ListBox`, 0/1 `CheckBox`, значение `Slider`).
+- Документация: новый [`docs/controls.md`](docs/controls.md), обновлены
+  `scroll.md`, `native-api.md`, `architecture.md`, `pascal-wrapper.md`,
+  `build.md`; добавлены `spec/controls_spec.cr` и пример
+  `examples/crystal/controls.cr`.
+
 ### Pascal smoke: диагностика и явный SKIP без OpenGL в CI
 
 - Добавлен `NgLastError` для чтения последней ошибки native-ядра из
@@ -176,3 +199,9 @@ Line |
 Error: Process completed with exit code 1.
 
 ```
+
+## 2026-12-23
+
+# давай добавим недостающие контролы. Начнем с простых - Button, CheckBox, ListBox, Scroll (или он по…
+
+давай добавим недостающие контролы. Начнем с простых - Button, CheckBox, ListBox, Scroll (или он потерял смысл т.к. теперь это умеет panel?), Flow, Slider, ProgressBar. Дать возможность кастомизировать их вид с помощью png ассетов.

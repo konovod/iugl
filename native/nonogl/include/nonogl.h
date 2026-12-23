@@ -54,6 +54,63 @@ enum ngl_scroll_part {
     NGL_SCROLL_PART_CORNER = 4
 };
 
+/* Skin image parts; part numbers are local to the node kind. */
+enum ngl_button_part {
+    NGL_BUTTON_PART_NORMAL = 0,
+    NGL_BUTTON_PART_HOVER = 1,
+    NGL_BUTTON_PART_PRESSED = 2,
+    NGL_BUTTON_PART_DISABLED = 3
+};
+
+enum ngl_checkbox_part {
+    NGL_CHECKBOX_PART_BOX = 0,
+    NGL_CHECKBOX_PART_BOX_HOVER = 1,
+    NGL_CHECKBOX_PART_BOX_PRESSED = 2,
+    NGL_CHECKBOX_PART_BOX_CHECKED = 3,
+    NGL_CHECKBOX_PART_BOX_CHECKED_HOVER = 4,
+    NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED = 5,
+    NGL_CHECKBOX_PART_BOX_DISABLED = 6,
+    NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED = 7,
+    NGL_CHECKBOX_PART_CHECK = 8
+};
+
+enum ngl_listbox_part {
+    NGL_LISTBOX_PART_BACKGROUND = 0,
+    NGL_LISTBOX_PART_ROW = 1,
+    NGL_LISTBOX_PART_ROW_HOVER = 2,
+    NGL_LISTBOX_PART_ROW_SELECTED = 3,
+    NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4,
+    NGL_LISTBOX_PART_ROW_DISABLED = 5
+};
+
+enum ngl_flow_part {
+    NGL_FLOW_PART_BACKGROUND = 0
+};
+
+enum ngl_slider_part {
+    NGL_SLIDER_PART_TRACK = 0,
+    NGL_SLIDER_PART_TRACK_V = 1,
+    NGL_SLIDER_PART_FILL = 2,
+    NGL_SLIDER_PART_FILL_V = 3,
+    NGL_SLIDER_PART_THUMB = 4,
+    NGL_SLIDER_PART_THUMB_V = 5,
+    NGL_SLIDER_PART_THUMB_HOVER = 6,
+    NGL_SLIDER_PART_THUMB_HOVER_V = 7,
+    NGL_SLIDER_PART_THUMB_PRESSED = 8,
+    NGL_SLIDER_PART_THUMB_PRESSED_V = 9,
+    NGL_SLIDER_PART_THUMB_DISABLED = 10,
+    NGL_SLIDER_PART_THUMB_DISABLED_V = 11
+};
+
+enum ngl_progressbar_part {
+    NGL_PROGRESSBAR_PART_TRACK = 0,
+    NGL_PROGRESSBAR_PART_TRACK_V = 1,
+    NGL_PROGRESSBAR_PART_FILL = 2,
+    NGL_PROGRESSBAR_PART_FILL_V = 3
+};
+
+#define NGL_PART_MAX 64
+
 #define NGL_EVENT_TEXT_MAX 128
 
 typedef struct ngl_event {
@@ -89,6 +146,13 @@ NGL_API ngl_node ngl_create_label(ngl_node parent);
 NGL_API ngl_node ngl_create_picture(ngl_node parent);
 NGL_API ngl_node ngl_create_shape(ngl_node parent, int32_t shape);
 NGL_API ngl_node ngl_create_edit(ngl_node parent);
+NGL_API ngl_node ngl_create_button(ngl_node parent);
+NGL_API ngl_node ngl_create_checkbox(ngl_node parent);
+NGL_API ngl_node ngl_create_listbox(ngl_node parent);
+NGL_API ngl_node ngl_create_flow(ngl_node parent);
+NGL_API ngl_node ngl_create_slider(ngl_node parent);
+NGL_API ngl_node ngl_create_progressbar(ngl_node parent);
+NGL_API ngl_node ngl_create_scroll(ngl_node parent);
 
 NGL_API void ngl_set_x(ngl_node node, int32_t value);
 NGL_API void ngl_set_y(ngl_node node, int32_t value);
@@ -175,9 +239,9 @@ NGL_API int32_t ngl_node_valid(ngl_node node);
 NGL_API int32_t ngl_wait_process(int32_t timeout_ms);
 NGL_API void ngl_request_render(void);
 
-/* Panel scrolling. Content coordinates stay unchanged; the offset is applied
- * by the viewport. Event NGL_EVT_SCROLL carries x/y = offsets and
- * delta/key = maximum offsets. */
+/* Scrollable containers: nkScroll and scrollable nkFlow only. Content
+ * coordinates stay unchanged; the offset is applied by the viewport.
+ * Event NGL_EVT_SCROLL carries x/y = offsets and delta/key = maximum offsets. */
 NGL_API void ngl_set_scroll_mode(ngl_node node, int32_t axis, int32_t mode);
 NGL_API int32_t ngl_get_scroll_mode(ngl_node node, int32_t axis);
 NGL_API void ngl_set_scrollbar_width(ngl_node node, int32_t value);
@@ -197,6 +261,13 @@ NGL_API int32_t ngl_get_scroll_h(ngl_node node);
 NGL_API void ngl_set_scrollbar_image(ngl_node node, int32_t axis, int32_t part,
                                      int32_t image_id, int32_t l, int32_t t,
                                      int32_t r, int32_t b, float scale);
+
+/* Skin images for the new controls (PNG texture ids from load_images/load_texture).
+ * image_id < 0 clears the part. */
+NGL_API void ngl_set_part_image(ngl_node node, int32_t part, int32_t image_id,
+                                int32_t l, int32_t t, int32_t r, int32_t b,
+                                float scale);
+NGL_API int32_t ngl_get_part_image(ngl_node node, int32_t part);
 
 #ifdef __cplusplus
 }

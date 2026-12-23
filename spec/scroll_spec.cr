@@ -1,12 +1,12 @@
 require "spec"
 require "nonogl"
 
-# Headless checks for panel scrolling state and its Crystal API.
+# Headless checks for Scroll viewport state and its Crystal API.
 class ScrollSpecForm < GUI::Form
-  getter host : GUI::Panel?
+  getter host : GUI::Scroll?
 
   def gui
-    @host = panel(x: 0, y: 0, width: 200, height: 150, border: false)
+    @host = scroll(x: 0, y: 0, width: 200, height: 150, border: false)
   end
 
   def boot
@@ -14,14 +14,12 @@ class ScrollSpecForm < GUI::Form
   end
 end
 
-describe "panel scrolling" do
+describe "scroll widget" do
   it "measures content, clamps offsets and disables axes" do
     form = ScrollSpecForm.new
     form.boot
     host = form.host.not_nil!
     child = GUI::Panel.new(host, x: 0, y: 0, width: 500, height: 500)
-    child.vertical_scroll = false
-    child.horizontal_scroll = false
     GUI.apply_updates
 
     host.scroll_max_x.should eq(300)
@@ -44,5 +42,28 @@ describe "panel scrolling" do
     host.scrollbar_width = 20
     GUI.apply_updates
     host.scrollbar_width.should eq(20)
+  end
+
+  it "supports legacy vert_scroll/horiz_scroll aliases and constructor args" do
+    form = ScrollSpecForm.new
+    form.boot
+    host = form.host.not_nil!
+    host.vert_scroll.should be_true
+    host.horiz_scroll.should be_true
+
+    host = GUI::Scroll.new(form, vert_scroll: false, horiz_scroll: false)
+    GUI.apply_updates
+    host.vertical_scroll.should be_false
+    host.horizontal_scroll.should be_false
+  end
+
+  it "keeps Panel non-scrollable and Scroll legacy aliases usable" do
+    form = ScrollSpecForm.new
+    form.boot
+    p = GUI::Panel.new(form, width: 100, height: 100)
+    GUI::Panel.new(p, x: 0, y: 0, width: 500, height: 500)
+    GUI.apply_updates
+    NONOGL.get_scroll_max_x(p.handle).should eq(0)
+    NONOGL.get_scroll_max_y(p.handle).should eq(0)
   end
 end

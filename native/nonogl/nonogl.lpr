@@ -20,6 +20,13 @@ exports
   ngl_create_picture name 'ngl_create_picture',
   ngl_create_shape name 'ngl_create_shape',
   ngl_create_edit name 'ngl_create_edit',
+  ngl_create_button name 'ngl_create_button',
+  ngl_create_checkbox name 'ngl_create_checkbox',
+  ngl_create_listbox name 'ngl_create_listbox',
+  ngl_create_flow name 'ngl_create_flow',
+  ngl_create_slider name 'ngl_create_slider',
+  ngl_create_progressbar name 'ngl_create_progressbar',
+  ngl_create_scroll name 'ngl_create_scroll',
   ngl_set_x name 'ngl_set_x',
   ngl_set_y name 'ngl_set_y',
   ngl_set_w name 'ngl_set_w',
@@ -114,7 +121,9 @@ exports
   ngl_set_scroll_h name 'ngl_set_scroll_h',
   ngl_get_scroll_v name 'ngl_get_scroll_v',
   ngl_get_scroll_h name 'ngl_get_scroll_h',
-  ngl_set_scrollbar_image name 'ngl_set_scrollbar_image';
+  ngl_set_scrollbar_image name 'ngl_set_scrollbar_image',
+  ngl_set_part_image name 'ngl_set_part_image',
+  ngl_get_part_image name 'ngl_get_part_image';
 
 begin
 end.

@@ -86,6 +86,49 @@ module NONOGUI
     Scroll      = 10
   end
 
+  # Skin part ids (see native/nonogl/include/nonogl.h).
+  BUTTON_PART_NORMAL                = 0
+  BUTTON_PART_HOVER                 = 1
+  BUTTON_PART_PRESSED               = 2
+  BUTTON_PART_DISABLED              = 3
+
+  CHECKBOX_PART_BOX                 = 0
+  CHECKBOX_PART_BOX_HOVER           = 1
+  CHECKBOX_PART_BOX_PRESSED         = 2
+  CHECKBOX_PART_BOX_CHECKED         = 3
+  CHECKBOX_PART_BOX_CHECKED_HOVER   = 4
+  CHECKBOX_PART_BOX_CHECKED_PRESSED = 5
+  CHECKBOX_PART_BOX_DISABLED        = 6
+  CHECKBOX_PART_BOX_CHECKED_DISABLED = 7
+  CHECKBOX_PART_CHECK               = 8
+
+  LISTBOX_PART_BACKGROUND           = 0
+  LISTBOX_PART_ROW                  = 1
+  LISTBOX_PART_ROW_HOVER            = 2
+  LISTBOX_PART_ROW_SELECTED         = 3
+  LISTBOX_PART_ROW_SELECTED_HOVER   = 4
+  LISTBOX_PART_ROW_DISABLED         = 5
+
+  FLOW_PART_BACKGROUND              = 0
+
+  SLIDER_PART_TRACK                 = 0
+  SLIDER_PART_TRACK_V               = 1
+  SLIDER_PART_FILL                  = 2
+  SLIDER_PART_FILL_V                = 3
+  SLIDER_PART_THUMB                 = 4
+  SLIDER_PART_THUMB_V               = 5
+  SLIDER_PART_THUMB_HOVER           = 6
+  SLIDER_PART_THUMB_HOVER_V         = 7
+  SLIDER_PART_THUMB_PRESSED         = 8
+  SLIDER_PART_THUMB_PRESSED_V       = 9
+  SLIDER_PART_THUMB_DISABLED        = 10
+  SLIDER_PART_THUMB_DISABLED_V      = 11
+
+  PROGRESSBAR_PART_TRACK            = 0
+  PROGRESSBAR_PART_TRACK_V          = 1
+  PROGRESSBAR_PART_FILL             = 2
+  PROGRESSBAR_PART_FILL_V           = 3
+
   struct ScrollEvent
     getter typ : Int32
     getter x : Int32
@@ -285,12 +328,21 @@ lib NONOGL
   fun get_scroll_v = ngl_get_scroll_v(c : MyComponent) : Bool
   fun get_scroll_h = ngl_get_scroll_h(c : MyComponent) : Bool
   fun set_scrollbar_image = ngl_set_scrollbar_image(c : MyComponent, axis : Int32, part : Int32, image_id : Int32, l : Int32, t : Int32, r : Int32, b : Int32, scale : Float32)
+  fun set_part_image = ngl_set_part_image(c : MyComponent, part : Int32, image_id : Int32, l : Int32, t : Int32, r : Int32, b : Int32, scale : Float32)
+  fun get_part_image = ngl_get_part_image(c : MyComponent, part : Int32) : Int32
 
   fun create_label = ngl_create_label(w : MyWindow) : MyComponent
   fun create_edit = ngl_create_edit(w : MyWindow) : MyComponent
   fun create_panel = ngl_create_panel(w : MyWindow) : MyComponent
   fun create_picture = ngl_create_picture(w : MyWindow) : MyComponent
   fun create_shape = ngl_create_shape(w : MyWindow, typ : NONOGUI::ShapeType) : MyComponent
+  fun create_button = ngl_create_button(w : MyWindow) : MyComponent
+  fun create_checkbox = ngl_create_checkbox(w : MyWindow) : MyComponent
+  fun create_listbox = ngl_create_listbox(w : MyWindow) : MyComponent
+  fun create_flow = ngl_create_flow(w : MyWindow) : MyComponent
+  fun create_slider = ngl_create_slider(w : MyWindow) : MyComponent
+  fun create_progressbar = ngl_create_progressbar(w : MyWindow) : MyComponent
+  fun create_scroll = ngl_create_scroll(w : MyWindow) : MyComponent
 
   # Editor extensions
   fun load_texture = ngl_load_texture(path : UInt8*) : Int32

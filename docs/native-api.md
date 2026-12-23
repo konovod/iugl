@@ -19,6 +19,8 @@ SDL2 + OpenGL 3.3 core (X11/XWayland или Wayland).
 ```text
 ngl_app_init / ngl_create_window / ngl_show_window / ngl_process / ngl_quit
 ngl_create_panel / ngl_create_label / ngl_create_picture / ngl_create_shape / ngl_create_edit
+ngl_create_button / ngl_create_checkbox / ngl_create_listbox / ngl_create_flow
+ngl_create_slider / ngl_create_progressbar / ngl_create_scroll
 ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_*
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
@@ -102,16 +104,23 @@ Crystal-обёртка (`src/nonogl/base.cr`) преобразует сырые 
   непрерывный цикл «Пульта» не изменились.
 
 Совместимость с LCL-версией — на уровне назначения операций и Crystal-DSL
-`GUI::Form`/`Panel`/`Label`/`Picture`/`Edit`/`Rect`, а не бинарная
-совместимость DLL. Не реализованы неиспользуемые виджеты (`Button`,
-`CheckBox`, `Memo`, `ListBox`, `ComboBox`, `Scroll`, `Flow`, `Slider`,
-`ProgressBar`, `Pages`, `GLPanel`); для них оставлены no-op экспорты, чтобы
-старый DSL компилировался.
+`GUI::Form`/`Panel`/`Scroll`/`Flow`/`Label`/`Button`/`CheckBox`/`ListBox`/
+`Slider`/`ProgressBar`/`Picture`/`Edit`/`Rect`, а не бинарная совместимость
+DLL. Реализованы `Button`, `CheckBox`, `ListBox`, `Flow`, `Slider`,
+`ProgressBar`, `Scroll`; не реализованы `Memo`, `ComboBox`, `Pages`,
+`GLPanel` (оставлены no-op экспорты, чтобы старый DSL компилировался).
 
-Панели поддерживают прокрутку: по умолчанию `Auto` по обеим осям, режим,
-ширина, размер контента, позиция, `scroll_into_view` и ассеты полос задаются
-`ngl_*scroll*` (см. [`scroll.md`](scroll.md)). Добавлено событие
-`NGL_EVT_SCROLL = 10`. LCL-совместимый виджет `Scroll` остаётся no-op.
+Прокручиваются только `Scroll` (`ngl_create_scroll`) и `Flow`
+(`scrollable`): режим, ширина, размер контента, позиция, `scroll_into_view` и
+ассеты полос задаются `ngl_*scroll*` (см. [`scroll.md`](scroll.md)). `Panel`
+прокрутку не поддерживает. Событие `NGL_EVT_SCROLL = 10`. `Change` новых
+контролов несёт значение в `button` события (`CheckBox` — 0/1, `ListBox` —
+индекс, `Slider` — 0..100).
+
+Скины новых контролов задаются `ngl_set_part_image(node, part, image_id,
+l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера частей и цепочки
+отката — в [`controls.md`](controls.md) и `nonogl.h`. Для `ImageId` годятся
+индексы `ngl_load_images`/`ngl_load_texture`, `image_id < 0` очищает часть.
 
 ## Сборка
 
@@ -143,7 +152,7 @@ Fontconfig и OpenGL 3.3; подробнее — [`linux.md`](linux.md). Под�
 ## Ограничения
 
 - Одно окно на процесс; многомонийность и многоконность не реализованы.
-- Нет layout-менеджеров: координаты абсолютные, как в nonogui.
+- Нет layout-менеджеров, кроме `Flow`; у остальных координаты абсолютные.
 - Текст однострочный, без переноса; кернинг не применяется (ширины строк
   отличаются от FMX на 1–2 %). Глифы растеризуются GDI в целых позициях.
 - `Edit`: нет IME, выделения мышью и Ctrl+C/V; для пароля из ТЗ достаточно.

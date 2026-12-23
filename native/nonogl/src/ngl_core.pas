@@ -56,6 +56,51 @@ const
   NGL_SCROLL_PART_THUMB = 1;
   NGL_SCROLL_PART_HOVER = 2;
   NGL_SCROLL_PART_ACTIVE = 3;
+  NGL_SCROLL_PART_CORNER = 4;
+
+  { Skin part ids are local to the node kind. }
+  NGL_BUTTON_PART_NORMAL = 0;
+  NGL_BUTTON_PART_HOVER = 1;
+  NGL_BUTTON_PART_PRESSED = 2;
+  NGL_BUTTON_PART_DISABLED = 3;
+
+  NGL_CHECKBOX_PART_BOX = 0;
+  NGL_CHECKBOX_PART_BOX_HOVER = 1;
+  NGL_CHECKBOX_PART_BOX_PRESSED = 2;
+  NGL_CHECKBOX_PART_BOX_CHECKED = 3;
+  NGL_CHECKBOX_PART_BOX_CHECKED_HOVER = 4;
+  NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED = 5;
+  NGL_CHECKBOX_PART_BOX_DISABLED = 6;
+  NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED = 7;
+  NGL_CHECKBOX_PART_CHECK = 8;
+
+  NGL_LISTBOX_PART_BACKGROUND = 0;
+  NGL_LISTBOX_PART_ROW = 1;
+  NGL_LISTBOX_PART_ROW_HOVER = 2;
+  NGL_LISTBOX_PART_ROW_SELECTED = 3;
+  NGL_LISTBOX_PART_ROW_SELECTED_HOVER = 4;
+  NGL_LISTBOX_PART_ROW_DISABLED = 5;
+
+  NGL_FLOW_PART_BACKGROUND = 0;
+
+  NGL_SLIDER_PART_TRACK = 0;
+  NGL_SLIDER_PART_TRACK_V = 1;
+  NGL_SLIDER_PART_FILL = 2;
+  NGL_SLIDER_PART_FILL_V = 3;
+  NGL_SLIDER_PART_THUMB = 4;
+  NGL_SLIDER_PART_THUMB_V = 5;
+  NGL_SLIDER_PART_THUMB_HOVER = 6;
+  NGL_SLIDER_PART_THUMB_HOVER_V = 7;
+  NGL_SLIDER_PART_THUMB_PRESSED = 8;
+  NGL_SLIDER_PART_THUMB_PRESSED_V = 9;
+  NGL_SLIDER_PART_THUMB_DISABLED = 10;
+  NGL_SLIDER_PART_THUMB_DISABLED_V = 11;
+
+  NGL_PROGRESSBAR_PART_TRACK = 0;
+  NGL_PROGRESSBAR_PART_TRACK_V = 1;
+  NGL_PROGRESSBAR_PART_FILL = 2;
+  NGL_PROGRESSBAR_PART_FILL_V = 3;
+  NGL_PART_MAX = 64;
 
 function ngl_version: PAnsiChar; cdecl;
 function ngl_last_error: PAnsiChar; cdecl;
@@ -74,6 +119,13 @@ function ngl_create_label(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_picture(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_shape(parent: TNodeHandle; shape: Int32): TNodeHandle; cdecl;
 function ngl_create_edit(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_button(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_checkbox(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_listbox(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_flow(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_slider(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_progressbar(parent: TNodeHandle): TNodeHandle; cdecl;
+function ngl_create_scroll(parent: TNodeHandle): TNodeHandle; cdecl;
 
 procedure ngl_set_x(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_y(node: TNodeHandle; value: Int32); cdecl;
@@ -176,16 +228,21 @@ function ngl_get_scroll_v(node: TNodeHandle): Boolean; cdecl;
 function ngl_get_scroll_h(node: TNodeHandle): Boolean; cdecl;
 procedure ngl_set_scrollbar_image(node: TNodeHandle; axis, part, image_id: Int32;
   l, t, r, b: Int32; scale: Single); cdecl;
+procedure ngl_set_part_image(node: TNodeHandle; part, image_id: Int32;
+  l, t, r, b: Int32; scale: Single); cdecl;
+function ngl_get_part_image(node: TNodeHandle; part: Int32): Int32; cdecl;
 
 implementation
 
 type
-  TNodeKind = (nkWindow, nkPanel, nkLabel, nkPicture, nkShape, nkEdit);
+  TNodeKind = (nkWindow, nkPanel, nkLabel, nkPicture, nkShape, nkEdit,
+    nkButton, nkCheckBox, nkListBox, nkFlow, nkSlider, nkProgressBar, nkScroll);
 
   TScrollPart = record
     ImageId, L, T, R, B: Integer;
     Scale: Single;
   end;
+  TImageSlice = TScrollPart;
 
   TNode = class
     Id: TNodeHandle;
@@ -218,7 +275,15 @@ type
     ScrollInteractive, ScrollDirty: Boolean;
     ScrollStyleV, ScrollStyleH: array[0..3] of TScrollPart;
     ScrollCorner: TScrollPart;
+    Checked: Boolean;
+    Value: Integer;
+    Vertical, FlowScrollable, FlowAutowrap: Boolean;
+    Index, ItemHeight: Integer;
+    Lines: TStringList;
+    Skin: array of TImageSlice;
+    ListScrollY: Integer;
     constructor Create(AKind: TNodeKind);
+    destructor Destroy; override;
   end;
 
   TImageRec = record
@@ -233,12 +298,15 @@ var
   Nodes: array of TNode;
   WindowNode, RootNode: TNode;
   PressedNode, HoveredNode, FocusEdit: TNode;
-  ScrollDragNode: TNode;
+  ScrollDragNode, SliderDragNode: TNode;
+  HoveredListNode: TNode;
+  HoveredListRow: Integer = -1;
   ScrollDragAxis, ScrollDragGrab, ScrollDragLen, ScrollDragTravel: Integer;
   ScrollHoverNode: TNode;
   ScrollHoverAxis: Integer;
   PressX, PressY, PressButton: Integer;
   Moved: Boolean;
+  LayoutDirty: Boolean = True;
   CaretEpoch: QWord;
   CaretEnabled: Boolean = True;
   ContextReady: Boolean = False;
@@ -284,7 +352,17 @@ begin
   ViewScale := 1;
   ViewOffX := 0;
   ViewOffY := 0;
-  if AKind = nkPanel then
+  Checked := False;
+  Value := 50;
+  Vertical := False;
+  FlowScrollable := False;
+  FlowAutowrap := False;
+  Index := -1;
+  ItemHeight := 0;
+  Lines := nil;
+  ListScrollY := 0;
+  SetLength(Skin, 0);
+  if AKind = nkScroll then
   begin
     ScrollVMode := NGL_SCROLL_AUTO;
     ScrollHMode := NGL_SCROLL_AUTO;
@@ -294,6 +372,15 @@ begin
     ScrollVMode := NGL_SCROLL_OFF;
     ScrollHMode := NGL_SCROLL_OFF;
   end;
+  if AKind in [nkButton, nkCheckBox] then
+  begin
+    Align := 1;
+    Valign := 1;
+  end;
+  if AKind in [nkPanel, nkScroll, nkButton, nkListBox] then
+    Border := True;
+  if AKind = nkFlow then
+    Transparent := True;
   ScrollWidth := 12;
   ScrollX := 0;
   ScrollY := 0;
@@ -304,9 +391,19 @@ begin
   for I := 0 to 3 do
   begin
     ScrollStyleV[I].ImageId := -1;
+    ScrollStyleV[I].Scale := 1;
     ScrollStyleH[I].ImageId := -1;
+    ScrollStyleH[I].Scale := 1;
   end;
   ScrollCorner.ImageId := -1;
+  ScrollCorner.Scale := 1;
+end;
+
+destructor TNode.Destroy;
+begin
+  Lines.Free;
+  Lines := nil;
+  inherited Destroy;
 end;
 
 function CR(U: LongWord): TColor32; inline;
@@ -343,6 +440,171 @@ begin
     Result.Parent := AParent;
     AParent.Children.Add(Result);
   end;
+  LayoutDirty := True;
+end;
+
+function IsScrollNode(N: TNode): Boolean; inline;
+begin
+  Result := (N <> nil) and ((N.Kind = nkScroll) or (N.Kind = nkFlow));
+end;
+
+procedure LayoutFlow(N: TNode);
+var
+  i, curX, curY, lineH, colW: Integer;
+  c: TNode;
+begin
+  curX := 0; curY := 0; lineH := 0; colW := 0;
+  for i := 0 to N.Children.Count - 1 do
+  begin
+    c := TNode(N.Children[i]);
+    if not c.Visible then Continue;
+    if not N.Vertical then
+    begin
+      if N.FlowAutowrap and (curX > 0) and (curX + c.W > N.W) then
+      begin
+        curX := 0;
+        Inc(curY, lineH);
+        lineH := 0;
+      end;
+      c.X := curX;
+      c.Y := curY;
+      Inc(curX, c.W);
+      if c.H > lineH then lineH := c.H;
+    end
+    else
+    begin
+      if N.FlowAutowrap and (curY > 0) and (curY + c.H > N.H) then
+      begin
+        curY := 0;
+        Inc(curX, colW);
+        colW := 0;
+      end;
+      c.X := curX;
+      c.Y := curY;
+      Inc(curY, c.H);
+      if c.W > colW then colW := c.W;
+    end;
+  end;
+end;
+
+procedure LayoutTree(N: TNode);
+var
+  i: Integer;
+begin
+  if N = nil then Exit;
+  for i := 0 to N.Children.Count - 1 do
+    LayoutTree(TNode(N.Children[i]));
+  if N.Kind = nkFlow then
+    LayoutFlow(N);
+end;
+
+procedure EnsureLayouts;
+begin
+  if not LayoutDirty then Exit;
+  LayoutDirty := False;
+  if RootNode <> nil then
+    LayoutTree(RootNode);
+end;
+
+function ListRowHeight(N: TNode): Integer; inline;
+begin
+  Result := Max(N.FontHeight + 8, 20);
+end;
+
+function ListLineCount(N: TNode): Integer; inline;
+begin
+  if N.Lines = nil then Result := 0 else Result := N.Lines.Count;
+end;
+
+function ListInnerHeight(N: TNode): Integer; inline;
+begin
+  if N.Border then Result := Max(0, N.H - 2) else Result := Max(0, N.H);
+end;
+
+function ListMaxScroll(N: TNode): Integer;
+begin
+  Result := Max(0, ListLineCount(N) * ListRowHeight(N) - ListInnerHeight(N));
+end;
+
+function ListScrollbarWidth(N: TNode): Integer; inline;
+begin
+  if ListMaxScroll(N) > 0 then Result := 12 else Result := 0;
+end;
+
+procedure ClampListScroll(N: TNode);
+var
+  mx: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkListBox) then Exit;
+  mx := ListMaxScroll(N);
+  if N.ListScrollY < 0 then N.ListScrollY := 0;
+  if N.ListScrollY > mx then N.ListScrollY := mx;
+end;
+
+function ListRowAt(N: TNode; LX, LY: Integer): Integer;
+var
+  top, innerH, rr: Integer;
+begin
+  Result := -1;
+  if (N = nil) or (N.Kind <> nkListBox) then Exit;
+  ClampListScroll(N);
+  top := Ord(N.Border);
+  innerH := ListInnerHeight(N);
+  if innerH <= 0 then Exit;
+  if (ListMaxScroll(N) > 0) and (LX >= N.W - ListScrollbarWidth(N)) then Exit;
+  if (LY < top) or (LY >= top + innerH) then Exit;
+  rr := LY - top + N.ListScrollY;
+  if rr < 0 then Exit;
+  rr := rr div ListRowHeight(N);
+  if rr < ListLineCount(N) then Result := rr;
+end;
+
+procedure ListScrollIntoView(N: TNode; Row: Integer);
+var
+  innerH, top, bottom: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkListBox) or (Row < 0) then Exit;
+  innerH := ListInnerHeight(N);
+  top := Row * ListRowHeight(N);
+  bottom := top + ListRowHeight(N);
+  if top < N.ListScrollY then N.ListScrollY := top;
+  if bottom > N.ListScrollY + innerH then N.ListScrollY := bottom - innerH;
+  ClampListScroll(N);
+end;
+
+function GetSkinPart(N: TNode; Part: Integer): TImageSlice;
+begin
+  Result.ImageId := -1;
+  Result.L := 0; Result.T := 0; Result.R := 0; Result.B := 0;
+  Result.Scale := 1;
+  if (N = nil) or (Part < 0) or (Part >= Length(N.Skin)) then Exit;
+  Result := N.Skin[Part];
+end;
+
+procedure SetSkinPart(N: TNode; Part, ImageId, L, T, R, B: Integer; Scale: Single);
+var
+  i: Integer;
+begin
+  if (N = nil) or (Part < 0) or (Part >= NGL_PART_MAX) then Exit;
+  if Part >= Length(N.Skin) then
+  begin
+    i := Length(N.Skin);
+    SetLength(N.Skin, Part + 1);
+    while i <= Part do
+    begin
+      N.Skin[i].ImageId := -1;
+      N.Skin[i].L := 0; N.Skin[i].T := 0; N.Skin[i].R := 0; N.Skin[i].B := 0;
+      N.Skin[i].Scale := 1;
+      Inc(i);
+    end;
+  end;
+  N.Skin[Part].ImageId := ImageId;
+  N.Skin[Part].L := Max(0, L);
+  N.Skin[Part].T := Max(0, T);
+  N.Skin[Part].R := Max(0, R);
+  N.Skin[Part].B := Max(0, B);
+  if Scale <= 0 then Scale := 1;
+  N.Skin[Part].Scale := Scale;
 end;
 
 procedure SetFocusNode(E: TNode);
@@ -386,7 +648,13 @@ begin
   if (PressedNode <> nil) and IsInside(PressedNode, N) then PressedNode := nil;
   if (HoveredNode <> nil) and IsInside(HoveredNode, N) then HoveredNode := nil;
   if (ScrollDragNode <> nil) and IsInside(ScrollDragNode, N) then ScrollDragNode := nil;
+  if (SliderDragNode <> nil) and IsInside(SliderDragNode, N) then SliderDragNode := nil;
   if (ScrollHoverNode <> nil) and IsInside(ScrollHoverNode, N) then ScrollHoverNode := nil;
+  if (HoveredListNode <> nil) and IsInside(HoveredListNode, N) then
+  begin
+    HoveredListNode := nil;
+    HoveredListRow := -1;
+  end;
   for i := 0 to N.Children.Count - 1 do
   begin
     child := TNode(N.Children[i]);
@@ -399,6 +667,7 @@ begin
   if (N.Id > 0) and (N.Id <= QWord(Length(Nodes))) then
     Nodes[N.Id - 1] := nil;
   N.Parent := nil;
+  LayoutDirty := True;
   N.Free;
 end;
 
@@ -427,6 +696,25 @@ begin
   EventQueue[idx] := E;
   ETail := (ETail + 1) mod EVENT_CAP;
   Inc(ECount);
+end;
+
+procedure EmitValueChange(N: TNode; Value: Integer);
+begin
+  if N <> nil then
+    QueueEvent(NGL_EVT_CHANGE, N, 0, 0, Value, 0, 0, 0, 0);
+end;
+
+procedure ListSelect(N: TNode; Row: Integer; Notify: Boolean);
+var
+  old: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkListBox) then Exit;
+  old := N.Index;
+  if (Row < -1) or (Row >= ListLineCount(N)) then Row := -1;
+  N.Index := Row;
+  if Row >= 0 then ListScrollIntoView(N, Row);
+  if Notify and (old <> N.Index) then
+    EmitValueChange(N, N.Index);
 end;
 
 function ClampInt(V, L, H: Integer): Integer; inline;
@@ -473,13 +761,14 @@ procedure GlobalTopLeft(N: TNode; out GX, GY: Integer);
 var
   q: TNode;
 begin
+  EnsureLayouts;
   GX := 0; GY := 0;
   q := N;
   while q <> nil do
   begin
     Inc(GX, q.X);
     Inc(GY, q.Y);
-    if (q.Parent <> nil) and (q.Parent.Kind = nkPanel) then
+    if (q.Parent <> nil) and IsScrollNode(q.Parent) then
     begin
       Dec(GX, q.Parent.ScrollX);
       Dec(GY, q.Parent.ScrollY);
@@ -502,6 +791,7 @@ var
   c: TNode;
   ex, ey: Integer;
 begin
+  EnsureLayouts;
   if N.ScrollContentW > 0 then
     CW := N.ScrollContentW
   else
@@ -535,7 +825,7 @@ var
   cw, ch, vp: Integer;
 begin
   Result := 0;
-  if (N = nil) or (N.Kind <> nkPanel) then Exit;
+  if (N = nil) or (not IsScrollNode(N)) then Exit;
   if Axis = NGL_SCROLL_VERTICAL then
   begin
     if N.ScrollVMode <> NGL_SCROLL_AUTO then Exit;
@@ -555,7 +845,7 @@ end;
 
 function ScrollBarVisible(N: TNode; Axis: Integer): Boolean;
 begin
-  Result := (N <> nil) and (N.Kind = nkPanel) and (N.ScrollWidth > 0) and
+  Result := (N <> nil) and IsScrollNode(N) and (N.ScrollWidth > 0) and
     (ScrollMax(N, Axis) > 0);
   if Result then
   begin
@@ -568,15 +858,15 @@ end;
 
 function NodeClipsChildren(N: TNode): Boolean;
 begin
-  Result := N.ClipChildren or (N.ScrollVMode = NGL_SCROLL_AUTO) or
-    (N.ScrollHMode = NGL_SCROLL_AUTO);
+  Result := N.ClipChildren or (IsScrollNode(N) and
+    ((N.ScrollVMode = NGL_SCROLL_AUTO) or (N.ScrollHMode = NGL_SCROLL_AUTO)));
 end;
 
 procedure ClampScroll(N: TNode);
 var
   mx, my: Integer;
 begin
-  if (N = nil) or (N.Kind <> nkPanel) then Exit;
+  if (N = nil) or (not IsScrollNode(N)) then Exit;
   mx := ScrollMax(N, NGL_SCROLL_HORIZONTAL);
   my := ScrollMax(N, NGL_SCROLL_VERTICAL);
   if N.ScrollX < 0 then N.ScrollX := 0;
@@ -637,7 +927,7 @@ procedure ScrollSet(N: TNode; X, Y: Integer; Notify: Boolean);
 var
   mx, my, ox, oy: Integer;
 begin
-  if (N = nil) or (N.Kind <> nkPanel) then Exit;
+  if (N = nil) or (not IsScrollNode(N)) then Exit;
   mx := ScrollMax(N, NGL_SCROLL_HORIZONTAL);
   my := ScrollMax(N, NGL_SCROLL_VERTICAL);
   ox := N.ScrollX; oy := N.ScrollY;
@@ -690,7 +980,7 @@ begin
     Exit;
   end;
   if (not PointInRect(nr, PX, PY)) or (not PointInRect(Clip, PX, PY)) then Exit;
-  if (N.Kind = nkPanel) and N.Enabled and N.ScrollInteractive then
+  if IsScrollNode(N) and N.Enabled and N.ScrollInteractive then
   begin
     lx := PX - nr.L; ly := PY - nr.T;
     if ScrollBarVisible(N, NGL_SCROLL_VERTICAL) then
@@ -969,15 +1259,41 @@ begin
   end;
 end;
 
+procedure SliderSetFromPointer(N: TNode; GX, GY: Integer);
+var
+  nx, ny, lx, ly, v, old, denom: Integer;
+begin
+  if (N = nil) or (N.Kind <> nkSlider) or (not N.Enabled) then Exit;
+  GlobalTopLeft(N, nx, ny);
+  lx := GX - nx; ly := GY - ny;
+  if N.Vertical then
+  begin
+    denom := Max(1, N.H - 1);
+    v := Round((denom - ClampInt(ly, 0, denom)) * 100 / denom);
+  end
+  else
+  begin
+    denom := Max(1, N.W - 1);
+    v := Round(ClampInt(lx, 0, denom) * 100 / denom);
+  end;
+  if v < 0 then v := 0;
+  if v > 100 then v := 100;
+  old := N.Value;
+  N.Value := v;
+  if old <> v then
+    EmitValueChange(N, v);
+end;
+
 procedure ProcessRawEvents;
 var
   raw: TInputEvent;
-  gpX, gpY, nx, ny, btn, code: Integer;
+  gpX, gpY, nx, ny, btn, code, row: Integer;
   target: TNode;
   saxis, thumbPos, thumbLen, travel, lx, ly, step: Integer;
   same, consumed: Boolean;
   wt, cur: TNode;
 begin
+  EnsureLayouts;
   while PollEvent(raw) do
   begin
     case raw.Kind of
@@ -1004,6 +1320,12 @@ begin
                   ScrollDragNode.ScrollY, True);
             end;
           end
+          else if SliderDragNode <> nil then
+          begin
+            SliderSetFromPointer(SliderDragNode, gpX, gpY);
+            GlobalTopLeft(SliderDragNode, nx, ny);
+            QueueEvent(NGL_EVT_MOUSE_MOVE, SliderDragNode, gpX - nx, gpY - ny, 0, 0, 0, raw.Shift, 0);
+          end
           else if PressedNode <> nil then
           begin
             if Abs(gpX - PressX) + Abs(gpY - PressY) > 4 then Moved := True;
@@ -1023,7 +1345,20 @@ begin
             if target <> nil then
             begin
               GlobalTopLeft(target, nx, ny);
+              if target.Kind = nkListBox then
+              begin
+                HoveredListNode := target;
+                HoveredListRow := ListRowAt(target, gpX - nx, gpY - ny);
+              end
+              else begin
+                HoveredListNode := nil;
+                HoveredListRow := -1;
+              end;
               QueueEvent(NGL_EVT_MOUSE_MOVE, target, gpX - nx, gpY - ny, 0, 0, 0, raw.Shift, 0);
+            end
+            else begin
+              HoveredListNode := nil;
+              HoveredListRow := -1;
             end;
           end;
         end;
@@ -1085,6 +1420,21 @@ begin
             end
             else
               SetFocusNode(nil);
+            if target <> nil then
+            begin
+              if target.Kind = nkSlider then
+              begin
+                SliderDragNode := target;
+                SliderSetFromPointer(target, gpX, gpY);
+              end
+              else if target.Kind = nkListBox then
+              begin
+                GlobalTopLeft(target, nx, ny);
+                row := ListRowAt(target, gpX - nx, gpY - ny);
+                if row >= 0 then
+                  ListSelect(target, row, True);
+              end;
+            end;
           end;
         end;
       evMouseUp:
@@ -1100,6 +1450,11 @@ begin
           end
           else
           begin
+            if SliderDragNode <> nil then
+            begin
+              SliderSetFromPointer(SliderDragNode, gpX, gpY);
+              SliderDragNode := nil;
+            end;
             target := PressedNode;
             btn := raw.ButtonState;
             if target <> nil then
@@ -1110,7 +1465,15 @@ begin
                       (Abs(gpX - PressX) + Abs(gpY - PressY) <= 4) and
                       PointInRect(NodeGlobalRect(target), gpX, gpY);
               if same then
+              begin
+                if target.Kind = nkCheckBox then
+                begin
+                  target.Checked := not target.Checked;
+                  if target.Checked then EmitValueChange(target, 1)
+                  else EmitValueChange(target, 0);
+                end;
                 QueueEvent(NGL_EVT_CLICK, target, gpX - nx, gpY - ny, btn, 0, 0, raw.Shift, 0);
+              end;
             end;
             PressedNode := nil;
             Moved := False;
@@ -1129,7 +1492,13 @@ begin
             if cur = nil then cur := wt;
             while (cur <> nil) and (cur.Kind <> nkWindow) and (not consumed) do
             begin
-              if cur.Kind = nkPanel then
+              if cur.Kind = nkListBox then
+              begin
+                ly := cur.ListScrollY;
+                cur.ListScrollY := ClampInt(ly + step, 0, ListMaxScroll(cur));
+                consumed := cur.ListScrollY <> ly;
+              end
+              else if IsScrollNode(cur) then
               begin
                 if (raw.Shift and 1) <> 0 then
                 begin
@@ -1162,7 +1531,11 @@ begin
           end;
         end;
       evMouseLeave:
-        UpdateHover(nil, -1, -1);
+        begin
+          HoveredListNode := nil;
+          HoveredListRow := -1;
+          UpdateHover(nil, -1, -1);
+        end;
       evKeyDown:
         begin
           QueueEvent(NGL_EVT_KEYBOARD, RootNode, 0, 0, 0, 1, 0, raw.Shift, raw.Key);
@@ -1181,6 +1554,9 @@ begin
         begin
           PressedNode := nil;
           ScrollDragNode := nil;
+          SliderDragNode := nil;
+          HoveredListNode := nil;
+          HoveredListRow := -1;
           Moved := False;
         end;
       evResize:
@@ -1470,6 +1846,446 @@ begin
   Result := True;
 end;
 
+function DrawNodePart(N: TNode; Part: Integer; AX, AY, W, H: Integer): Boolean;
+var
+  p: TImageSlice;
+begin
+  if N = nil then Exit(False);
+  p := GetSkinPart(N, Part);
+  Result := DrawScrollPartAsset(p, AX, AY, W, H);
+end;
+
+function DrawNodePartList(N: TNode; const Parts: array of Integer;
+  AX, AY, W, H: Integer): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(Parts) do
+    if DrawNodePart(N, Parts[i], AX, AY, W, H) then Exit(True);
+  Result := False;
+end;
+
+function PickSkinPart(N: TNode; const Parts: array of Integer): Integer;
+var
+  i: Integer;
+  p: TImageSlice;
+begin
+  if N <> nil then
+    for i := 0 to High(Parts) do
+    begin
+      p := GetSkinPart(N, Parts[i]);
+      if (p.ImageId >= 0) and (p.ImageId < Length(Images)) and
+         (Images[p.ImageId].Tex <> 0) then
+        Exit(Parts[i]);
+    end;
+  Result := -1;
+end;
+
+function DrawOrientationPart(N: TNode; BasePart, VPart: Integer;
+  Vertical: Boolean; AX, AY, W, H: Integer): Boolean;
+begin
+  if Vertical then
+    Result := DrawNodePartList(N, [VPart, BasePart], AX, AY, W, H)
+  else
+    Result := DrawNodePart(N, BasePart, AX, AY, W, H);
+end;
+
+procedure DrawButton(N: TNode; AX, AY: Integer);
+var
+  idx, tw, tx, baseline: Integer;
+  drawn: Boolean;
+begin
+  drawn := False;
+  if not N.Enabled then
+    drawn := DrawNodePartList(N, [NGL_BUTTON_PART_DISABLED,
+      NGL_BUTTON_PART_NORMAL], AX, AY, N.W, N.H)
+  else if PressedNode = N then
+    drawn := DrawNodePartList(N, [NGL_BUTTON_PART_PRESSED,
+      NGL_BUTTON_PART_HOVER, NGL_BUTTON_PART_NORMAL], AX, AY, N.W, N.H)
+  else if HoveredNode = N then
+    drawn := DrawNodePartList(N, [NGL_BUTTON_PART_HOVER,
+      NGL_BUTTON_PART_NORMAL], AX, AY, N.W, N.H)
+  else
+    drawn := DrawNodePart(N, NGL_BUTTON_PART_NORMAL, AX, AY, N.W, N.H);
+  if not drawn then
+  begin
+    if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+      R_Quad(AX, AY, N.W, N.H, N.Color);
+    if N.Border then
+      R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+  end;
+  if N.Text <> '' then
+  begin
+    idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+    tw := Round(TextWidth(idx, N.Text));
+    tx := AX + (N.W - tw) div 2;
+    baseline := AY + (N.H - FontHeight(idx)) div 2 + FontAscent(idx);
+    TextOutAt(idx, tx, baseline, N.Text, N.FontColor);
+  end;
+end;
+
+procedure DrawCheckBox(N: TNode; AX, AY: Integer);
+var
+  idx, side, bx, by, tx, baseline: Integer;
+  chosen: Integer;
+  overlay: Boolean;
+begin
+  side := ClampInt(N.H - 8, 12, 22);
+  if side > N.W then side := Max(1, N.W);
+  bx := AX + 2;
+  by := AY + (N.H - side) div 2;
+  chosen := -1;
+  if not N.Enabled then
+  begin
+    if N.Checked then
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_DISABLED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_DISABLED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end
+    else
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_DISABLED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_DISABLED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end;
+  end
+  else if N.Checked then
+  begin
+    if PressedNode = N then
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_PRESSED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_PRESSED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end
+    else if HoveredNode = N then
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end
+    else
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_CHECKED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_CHECKED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end;
+  end
+  else
+  begin
+    if PressedNode = N then
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_PRESSED, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_PRESSED
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end
+    else if HoveredNode = N then
+    begin
+      if DrawNodePart(N, NGL_CHECKBOX_PART_BOX_HOVER, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX_HOVER
+      else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then chosen := NGL_CHECKBOX_PART_BOX;
+    end
+    else if DrawNodePart(N, NGL_CHECKBOX_PART_BOX, bx, by, side, side) then
+      chosen := NGL_CHECKBOX_PART_BOX;
+  end;
+  if chosen < 0 then
+  begin
+    R_Quad(bx, by, side, side, N.Color);
+    R_Frame(bx, by, side, side, 1, C(128, 128, 128, 255));
+  end;
+  overlay := DrawNodePart(N, NGL_CHECKBOX_PART_CHECK, bx, by, side, side);
+  if N.Checked and (not overlay) and not ((chosen = NGL_CHECKBOX_PART_BOX_CHECKED) or
+     (chosen = NGL_CHECKBOX_PART_BOX_CHECKED_HOVER) or
+     (chosen = NGL_CHECKBOX_PART_BOX_CHECKED_PRESSED) or
+     (chosen = NGL_CHECKBOX_PART_BOX_CHECKED_DISABLED)) then
+  begin
+    R_Line(bx + side * 0.22, by + side * 0.52, bx + side * 0.43, by + side * 0.74, 2, N.FontColor);
+    R_Line(bx + side * 0.43, by + side * 0.74, bx + side * 0.80, by + side * 0.24, 2, N.FontColor);
+  end;
+  if N.Text <> '' then
+  begin
+    idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+    tx := bx + side + 6;
+    baseline := AY + (N.H - FontHeight(idx)) div 2 + FontAscent(idx);
+    if tx < AX + N.W then
+      TextOutAt(idx, tx, baseline, N.Text, N.FontColor);
+  end;
+end;
+
+procedure DrawListBox(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  idx, rowH, count, first, last, i, ry, innerX, innerW, top, innerH: Integer;
+  sbW, sbX, maxScroll, thumbLen, travel, thumbPos: Integer;
+  tx, baseline: Integer;
+  rowRect, clipR: TRectI;
+  drawn: Boolean;
+begin
+  if not DrawNodePart(N, NGL_LISTBOX_PART_BACKGROUND, AX, AY, N.W, N.H) then
+  begin
+    if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+      R_Quad(AX, AY, N.W, N.H, N.Color);
+    if N.Border then
+      R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
+  end;
+  ClampListScroll(N);
+  top := Ord(N.Border);
+  innerH := ListInnerHeight(N);
+  innerX := AX + top;
+  innerW := N.W - 2 * top - ListScrollbarWidth(N);
+  if innerW < 0 then innerW := 0;
+  rowH := ListRowHeight(N);
+  count := ListLineCount(N);
+  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+  if (count > 0) and (innerH > 0) and (innerW > 0) then
+  begin
+    first := N.ListScrollY div rowH;
+    last := (N.ListScrollY + innerH - 1) div rowH;
+    if last >= count then last := count - 1;
+    for i := first to last do
+    begin
+      ry := AY + top + i * rowH - N.ListScrollY;
+      rowRect := MapScreenRect(innerX, ry, innerW, rowH);
+      clipR := RectIntersect(rowRect, Clip);
+      if RectEmpty(clipR) then Continue;
+      R_SetClip(clipR.L, clipR.T, clipR.R - clipR.L, clipR.B - clipR.T);
+      drawn := False;
+      if not N.Enabled then
+        drawn := DrawNodePartList(N, [NGL_LISTBOX_PART_ROW_DISABLED,
+          NGL_LISTBOX_PART_ROW], innerX, ry, innerW, rowH)
+      else if i = N.Index then
+      begin
+        if (HoveredListNode = N) and (HoveredListRow = i) then
+          drawn := DrawNodePartList(N, [NGL_LISTBOX_PART_ROW_SELECTED_HOVER,
+            NGL_LISTBOX_PART_ROW_SELECTED, NGL_LISTBOX_PART_ROW_HOVER,
+            NGL_LISTBOX_PART_ROW], innerX, ry, innerW, rowH)
+        else
+          drawn := DrawNodePartList(N, [NGL_LISTBOX_PART_ROW_SELECTED,
+            NGL_LISTBOX_PART_ROW], innerX, ry, innerW, rowH);
+      end
+      else if (HoveredListNode = N) and (HoveredListRow = i) then
+        drawn := DrawNodePartList(N, [NGL_LISTBOX_PART_ROW_HOVER,
+          NGL_LISTBOX_PART_ROW], innerX, ry, innerW, rowH)
+      else
+        drawn := DrawNodePart(N, NGL_LISTBOX_PART_ROW, innerX, ry, innerW, rowH);
+      if not drawn then
+      begin
+        if i = N.Index then
+          R_Quad(innerX, ry, innerW, rowH, C(52, 84, 132, 255))
+        else if (HoveredListNode = N) and (HoveredListRow = i) then
+          R_Quad(innerX, ry, innerW, rowH, C(48, 58, 56, 255));
+      end;
+      if (N.Lines <> nil) and (i < N.Lines.Count) and (N.Lines[i] <> '') then
+      begin
+        tx := innerX + 6;
+        baseline := ry + (rowH - FontHeight(idx)) div 2 + FontAscent(idx);
+        TextOutAt(idx, tx, baseline, N.Lines[i], N.FontColor);
+      end;
+    end;
+    R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+  end;
+  maxScroll := ListMaxScroll(N);
+  if maxScroll > 0 then
+  begin
+    sbW := ListScrollbarWidth(N);
+    sbX := AX + N.W - sbW;
+    R_Quad(sbX, AY, sbW, N.H, C(16, 18, 22, 140));
+    thumbLen := Round(Int64(N.H) * ListInnerHeight(N) /
+      Max(1, count * rowH));
+    if thumbLen < 24 then thumbLen := 24;
+    if thumbLen > N.H then thumbLen := N.H;
+    travel := N.H - thumbLen;
+    thumbPos := 0;
+    if maxScroll > 0 then
+      thumbPos := Round(Int64(travel) * N.ListScrollY / maxScroll);
+    R_RoundRectFill(sbX + 3, AY + thumbPos + 2, Max(1, sbW - 6),
+      Max(1, thumbLen - 4), C(150, 158, 170, 230));
+  end;
+end;
+
+procedure DrawSlider(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  baseThumb, vThumb, tp, fp: Integer;
+  p: TImageSlice;
+  img: TImageRec;
+  tw, th, tx, ty, cx, cy, fx, fy, fw, fh: Integer;
+  f: Single;
+  clipR: TRectI;
+  col: TColor32;
+begin
+  if N.Vertical then
+  begin
+    fp := PickSkinPart(N, [NGL_SLIDER_PART_FILL_V, NGL_SLIDER_PART_FILL]);
+    if not DrawOrientationPart(N, NGL_SLIDER_PART_TRACK, NGL_SLIDER_PART_TRACK_V,
+       True, AX, AY, N.W, N.H) then
+    begin
+      th := Min(6, N.W);
+      R_RoundRectFill(AX + (N.W - th) div 2, AY, th, N.H, C(26, 26, 26, 255));
+    end;
+  end
+  else
+  begin
+    fp := PickSkinPart(N, [NGL_SLIDER_PART_FILL]);
+    if not DrawNodePart(N, NGL_SLIDER_PART_TRACK, AX, AY, N.W, N.H) then
+    begin
+      th := Min(6, N.H);
+      R_RoundRectFill(AX, AY + (N.H - th) div 2, N.W, th, C(26, 26, 26, 255));
+    end;
+  end;
+  if not N.Enabled then
+  begin
+    baseThumb := NGL_SLIDER_PART_THUMB_DISABLED;
+    vThumb := NGL_SLIDER_PART_THUMB_DISABLED_V;
+  end
+  else if SliderDragNode = N then
+  begin
+    baseThumb := NGL_SLIDER_PART_THUMB_PRESSED;
+    vThumb := NGL_SLIDER_PART_THUMB_PRESSED_V;
+  end
+  else if HoveredNode = N then
+  begin
+    baseThumb := NGL_SLIDER_PART_THUMB_HOVER;
+    vThumb := NGL_SLIDER_PART_THUMB_HOVER_V;
+  end
+  else
+  begin
+    baseThumb := NGL_SLIDER_PART_THUMB;
+    vThumb := NGL_SLIDER_PART_THUMB_V;
+  end;
+  if N.Vertical then
+    tp := PickSkinPart(N, [vThumb, baseThumb, NGL_SLIDER_PART_THUMB_V,
+      NGL_SLIDER_PART_THUMB])
+  else
+    tp := PickSkinPart(N, [baseThumb, NGL_SLIDER_PART_THUMB]);
+  if tp >= 0 then
+  begin
+    p := GetSkinPart(N, tp);
+    img := Images[p.ImageId];
+    if p.Scale <= 0 then p.Scale := 1;
+    tw := ClampInt(Round(img.W * p.Scale), 1, Max(1, N.W));
+    th := ClampInt(Round(img.H * p.Scale), 1, Max(1, N.H));
+  end
+  else if N.Vertical then
+  begin
+    tw := Min(24, Max(8, N.W));
+    th := 16;
+    if th > N.H then th := Max(1, N.H);
+    if tw > N.W then tw := Max(1, N.W);
+  end
+  else
+  begin
+    tw := 16;
+    th := Min(24, Max(8, N.H));
+    if tw > N.W then tw := Max(1, N.W);
+    if th > N.H then th := Max(1, N.H);
+  end;
+  f := N.Value / 100.0;
+  if N.Vertical then
+  begin
+    cy := AY + N.H - Round(N.H * f);
+    fy := cy;
+    fh := AY + N.H - cy;
+    fx := AX;
+    fw := N.W;
+    ty := ClampInt(cy - th div 2, AY, AY + N.H - th);
+    tx := AX + (N.W - tw) div 2;
+  end
+  else
+  begin
+    cx := AX + Round(N.W * f);
+    fx := AX;
+    fw := cx - AX;
+    fy := AY;
+    fh := N.H;
+    tx := ClampInt(cx - tw div 2, AX, AX + N.W - tw);
+    ty := AY + (N.H - th) div 2;
+  end;
+  if (fw > 0) and (fh > 0) then
+  begin
+    if fp >= 0 then
+    begin
+      clipR := RectIntersect(MapScreenRect(fx, fy, fw, fh), Clip);
+      if not RectEmpty(clipR) then
+      begin
+        R_SetClip(clipR.L, clipR.T, clipR.R - clipR.L, clipR.B - clipR.T);
+        DrawNodePart(N, fp, AX, AY, N.W, N.H);
+        R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+      end;
+    end
+    else
+      R_Quad(fx, fy, fw, fh, C(76, 141, 255, 255));
+  end;
+  if tp >= 0 then
+    DrawNodePart(N, tp, tx, ty, tw, th)
+  else
+  begin
+    if not N.Enabled then col := C(120, 126, 134, 230)
+    else if SliderDragNode = N then col := C(210, 216, 225, 255)
+    else if HoveredNode = N then col := C(190, 198, 210, 250)
+    else col := C(150, 158, 170, 230);
+    R_RoundRectFill(tx, ty, tw, th, col);
+  end;
+end;
+
+procedure DrawProgressBar(N: TNode; AX, AY: Integer; const Clip: TRectI);
+var
+  tp, fp: Integer;
+  f: Single;
+  fx, fy, fw, fh: Integer;
+  clipR: TRectI;
+begin
+  if N.Vertical then
+  begin
+    tp := PickSkinPart(N, [NGL_PROGRESSBAR_PART_TRACK_V,
+      NGL_PROGRESSBAR_PART_TRACK]);
+    fp := PickSkinPart(N, [NGL_PROGRESSBAR_PART_FILL_V,
+      NGL_PROGRESSBAR_PART_FILL]);
+  end
+  else
+  begin
+    tp := PickSkinPart(N, [NGL_PROGRESSBAR_PART_TRACK]);
+    fp := PickSkinPart(N, [NGL_PROGRESSBAR_PART_FILL]);
+  end;
+  if tp >= 0 then
+    DrawNodePart(N, tp, AX, AY, N.W, N.H)
+  else
+  begin
+    R_Quad(AX, AY, N.W, N.H, C(26, 26, 26, 255));
+    R_Frame(AX, AY, N.W, N.H, 1, C(64, 68, 72, 255));
+  end;
+  f := N.Value / 100.0;
+  if f <= 0 then Exit;
+  if N.Vertical then
+  begin
+    fh := Round(N.H * f);
+    if fh <= 0 then Exit;
+    fx := AX;
+    fy := AY + N.H - fh;
+    fw := N.W;
+  end
+  else
+  begin
+    fw := Round(N.W * f);
+    if fw <= 0 then Exit;
+    fx := AX;
+    fy := AY;
+    fh := N.H;
+  end;
+  if fp >= 0 then
+  begin
+    clipR := RectIntersect(MapScreenRect(fx, fy, fw, fh), Clip);
+    if not RectEmpty(clipR) then
+    begin
+      R_SetClip(clipR.L, clipR.T, clipR.R - clipR.L, clipR.B - clipR.T);
+      DrawNodePart(N, fp, AX, AY, N.W, N.H);
+      R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+    end;
+  end
+  else
+    R_Quad(fx, fy, fw, fh, C(76, 141, 255, 255));
+end;
+
 procedure DrawScrollBars(N: TNode; AX, AY: Integer);
 var
   vvis, hvis, tp, tl, tr, i: Integer;
@@ -1565,12 +2381,22 @@ begin
   if RectEmpty(drawClip) then Exit;
   R_SetClip(drawClip.L, drawClip.T, drawClip.R - drawClip.L, drawClip.B - drawClip.T);
   case N.Kind of
-    nkPanel:
+    nkPanel, nkScroll:
       begin
         if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
           R_Quad(ax, ay, N.W, N.H, N.Color);
         if N.Border then
           R_Frame(ax, ay, N.W, N.H, 1, C(78, 83, 76, 255));
+      end;
+    nkFlow:
+      begin
+        if not DrawNodePart(N, NGL_FLOW_PART_BACKGROUND, ax, ay, N.W, N.H) then
+        begin
+          if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
+            R_Quad(ax, ay, N.W, N.H, N.Color);
+          if N.Border then
+            R_Frame(ax, ay, N.W, N.H, 1, C(78, 83, 76, 255));
+        end;
       end;
     nkLabel:
       DrawLabel(N, ax, ay);
@@ -1580,6 +2406,16 @@ begin
       DrawPicture(N, ax, ay);
     nkShape:
       DrawShape(N, ax, ay);
+    nkButton:
+      DrawButton(N, ax, ay);
+    nkCheckBox:
+      DrawCheckBox(N, ax, ay);
+    nkListBox:
+      DrawListBox(N, ax, ay, drawClip);
+    nkSlider:
+      DrawSlider(N, ax, ay, drawClip);
+    nkProgressBar:
+      DrawProgressBar(N, ax, ay, drawClip);
   end;
   if N.Children.Count > 0 then
   begin
@@ -1606,7 +2442,7 @@ begin
         for i := 0 to N.Children.Count - 1 do
         begin
           child := TNode(N.Children[i]);
-          if N.Kind = nkPanel then
+          if IsScrollNode(N) then
             RenderNode(child, ax - N.ScrollX, ay - N.ScrollY, childClip)
           else
             RenderNode(child, ax, ay, childClip);
@@ -1614,7 +2450,7 @@ begin
       end;
     end;
   end;
-  if N.Kind = nkPanel then
+  if IsScrollNode(N) then
   begin
     ClampScroll(N);
     R_SetClip(drawClip.L, drawClip.T, drawClip.R - drawClip.L, drawClip.B - drawClip.T);
@@ -1625,6 +2461,7 @@ end;
 procedure RenderFrame;
 begin
   if WindowNode = nil then Exit;
+  EnsureLayouts;
   R_Begin;
   R_ResetView;
   if RootNode <> nil then
@@ -1912,6 +2749,27 @@ end;
 function ngl_create_edit(parent: TNodeHandle): TNodeHandle; cdecl;
 begin Result := NewChild(parent, nkEdit); end;
 
+function ngl_create_button(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkButton); end;
+
+function ngl_create_checkbox(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkCheckBox); end;
+
+function ngl_create_listbox(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkListBox); end;
+
+function ngl_create_flow(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkFlow); end;
+
+function ngl_create_slider(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkSlider); end;
+
+function ngl_create_progressbar(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkProgressBar); end;
+
+function ngl_create_scroll(parent: TNodeHandle): TNodeHandle; cdecl;
+begin Result := NewChild(parent, nkScroll); end;
+
 procedure ngl_set_x(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.X := value; end;
 
@@ -1919,16 +2777,16 @@ procedure ngl_set_y(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.Y := value; end;
 
 procedure ngl_set_w(node: TNodeHandle; value: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.W := Max(1, value) else n.W := Max(0, value); end; end;
+var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.W := Max(1, value) else n.W := Max(0, value); LayoutDirty := True; end; end;
 
 procedure ngl_set_h(node: TNodeHandle; value: Int32); cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.H := Max(1, value) else n.H := Max(0, value); end; end;
+var n: TNode; begin n := FindNode(node); if n <> nil then begin if n.Kind = nkWindow then n.H := Max(1, value) else n.H := Max(0, value); LayoutDirty := True; end; end;
 
 function ngl_get_x(node: TNodeHandle): Int32; cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then Result := n.X else Result := 0; end;
+var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.X else Result := 0; end;
 
 function ngl_get_y(node: TNodeHandle): Int32; cdecl;
-var n: TNode; begin n := FindNode(node); if n <> nil then Result := n.Y else Result := 0; end;
+var n: TNode; begin EnsureLayouts; n := FindNode(node); if n <> nil then Result := n.Y else Result := 0; end;
 
 function ngl_get_w(node: TNodeHandle): Int32; cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then Result := n.W else Result := 0; end;
@@ -1943,11 +2801,13 @@ begin
   n := FindNode(node);
   if (n = nil) or (n.Kind = nkWindow) then Exit;
   n.Visible := value;
+  LayoutDirty := True;
   if not value then
   begin
     if (FocusEdit <> nil) and IsInside(FocusEdit, n) then SetFocusNode(nil);
     if (PressedNode <> nil) and IsInside(PressedNode, n) then PressedNode := nil;
     if (HoveredNode <> nil) and IsInside(HoveredNode, n) then HoveredNode := nil;
+    if (SliderDragNode <> nil) and IsInside(SliderDragNode, n) then SliderDragNode := nil;
   end;
 end;
 
@@ -1976,6 +2836,7 @@ begin
   if n.Parent <> nil then n.Parent.Children.Remove(n);
   n.Parent := p;
   p.Children.Add(n);
+  LayoutDirty := True;
 end;
 
 procedure ngl_move_node(node: TNodeHandle; parent: TNodeHandle; index: Int32); cdecl;
@@ -1998,6 +2859,7 @@ begin
   if idx < 0 then idx := 0;
   if idx > p.Children.Count then idx := p.Children.Count;
   p.Children.Insert(idx, n);
+  LayoutDirty := True;
 end;
 
 procedure ngl_raise(node: TNodeHandle); cdecl;
@@ -2007,6 +2869,7 @@ begin
   if (n = nil) or (n.Parent = nil) then Exit;
   n.Parent.Children.Remove(n);
   n.Parent.Children.Add(n);
+  LayoutDirty := True;
 end;
 
 procedure ngl_set_text(node: TNodeHandle; value: PAnsiChar); cdecl;
@@ -2096,7 +2959,15 @@ procedure ngl_set_autosize(node: TNodeHandle; value: Boolean); cdecl;
 begin if value then ; end;
 
 procedure ngl_set_autowrap(node: TNodeHandle; value: Boolean); cdecl;
-begin if value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkFlow) then
+  begin
+    n.FlowAutowrap := value;
+    LayoutDirty := True;
+  end;
+end;
 
 procedure ngl_set_password_char(node: TNodeHandle; codepoint: Int32); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.PasswordChar := codepoint; end;
@@ -2143,43 +3014,167 @@ procedure ngl_set_childmargin(node: TNodeHandle; value: Int32); cdecl;
 begin if (node = 0) and (value = 0) then ; end;
 
 procedure ngl_set_value(node: TNodeHandle; value: Int32); cdecl;
-begin if (node = 0) and (value = 0) then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and ((n.Kind = nkSlider) or (n.Kind = nkProgressBar)) then
+    n.Value := ClampInt(value, 0, 100);
+end;
 
 procedure ngl_set_checked(node: TNodeHandle; value: Boolean); cdecl;
-begin if (node = 0) and value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkCheckBox) then
+    n.Checked := value;
+end;
 
 procedure ngl_set_index(node: TNodeHandle; value: Int32); cdecl;
-begin if (node = 0) and (value = 0) then ; end;
+var n: TNode; r, count: Integer;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkListBox) then Exit;
+  r := value;
+  count := ListLineCount(n);
+  if r < -1 then r := -1;
+  if r > count - 1 then r := count - 1;
+  ListSelect(n, r, False);
+end;
 
 procedure ngl_set_lines_count(node: TNodeHandle; value: Int32); cdecl;
-begin if (node = 0) and (value = 0) then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkListBox) then Exit;
+  if value < 0 then value := 0;
+  if n.Lines = nil then n.Lines := TStringList.Create;
+  while n.Lines.Count < value do n.Lines.Add('');
+  while n.Lines.Count > value do n.Lines.Delete(n.Lines.Count - 1);
+  if n.Index >= n.Lines.Count then n.Index := n.Lines.Count - 1;
+  ClampListScroll(n);
+end;
 
 procedure ngl_set_line(node: TNodeHandle; index: Int32; value: PAnsiChar); cdecl;
-begin if (node = 0) and (index = 0) and (value = nil) then ; end;
+var n: TNode; s: string;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkListBox) or (index < 0) then Exit;
+  if n.Lines = nil then n.Lines := TStringList.Create;
+  while n.Lines.Count <= index do n.Lines.Add('');
+  if value = nil then s := '' else s := string(AnsiString(value));
+  n.Lines[index] := s;
+  ClampListScroll(n);
+end;
 
 procedure ngl_set_all_lines(node: TNodeHandle; value: PAnsiChar); cdecl;
-begin if (node = 0) and (value = nil) then ; end;
+var
+  n: TNode;
+  s, cur: string;
+  i: Integer;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkListBox) then Exit;
+  if n.Lines = nil then n.Lines := TStringList.Create;
+  n.Lines.Clear;
+  if value <> nil then s := string(AnsiString(value)) else s := '';
+  cur := '';
+  for i := 1 to Length(s) do
+  begin
+    if s[i] = #10 then
+    begin
+      if (Length(cur) > 0) and (cur[Length(cur)] = #13) then
+        Delete(cur, Length(cur), 1);
+      n.Lines.Add(cur);
+      cur := '';
+    end
+    else
+      cur := cur + s[i];
+  end;
+  if cur <> '' then
+  begin
+    if (Length(cur) > 0) and (cur[Length(cur)] = #13) then
+      Delete(cur, Length(cur), 1);
+    n.Lines.Add(cur);
+  end;
+  if n.Index >= n.Lines.Count then n.Index := n.Lines.Count - 1;
+  n.ListScrollY := 0;
+  ClampListScroll(n);
+end;
 
 procedure ngl_set_vertical(node: TNodeHandle; value: Boolean); cdecl;
-begin if (node = 0) and value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if n = nil then Exit;
+  if (n.Kind = nkFlow) or (n.Kind = nkSlider) or (n.Kind = nkProgressBar) then
+  begin
+    n.Vertical := value;
+    if n.Kind = nkFlow then LayoutDirty := True;
+  end;
+end;
 
 procedure ngl_set_flow_scrollable(node: TNodeHandle; value: Boolean); cdecl;
-begin if (node = 0) and value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkFlow) then Exit;
+  n.FlowScrollable := value;
+  if value then
+  begin
+    n.ScrollVMode := NGL_SCROLL_AUTO;
+    n.ScrollHMode := NGL_SCROLL_AUTO;
+  end
+  else
+  begin
+    n.ScrollVMode := NGL_SCROLL_OFF;
+    n.ScrollHMode := NGL_SCROLL_OFF;
+    n.ScrollX := 0;
+    n.ScrollY := 0;
+  end;
+  LayoutDirty := True;
+end;
 
 procedure ngl_set_horiz_scroll(node: TNodeHandle; value: Boolean); cdecl;
-begin if (node = 0) and value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if not IsScrollNode(n) then Exit;
+  if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
+  ClampScroll(n);
+end;
 
 procedure ngl_set_vert_scroll(node: TNodeHandle; value: Boolean); cdecl;
-begin if (node = 0) and value then ; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if not IsScrollNode(n) then Exit;
+  if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
+  ClampScroll(n);
+end;
 
 function ngl_get_value(node: TNodeHandle): Int32; cdecl;
-begin if node = 0 then ; Result := 0; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and ((n.Kind = nkSlider) or (n.Kind = nkProgressBar)) then
+    Result := n.Value
+  else
+    Result := 0;
+end;
 
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
-begin if node = 0 then ; Result := 0; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkListBox) then Result := n.Index else Result := 0;
+end;
 
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
-begin if node = 0 then ; Result := 0; end;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkCheckBox) and n.Checked then Result := 1 else Result := 0;
+end;
 
 function ngl_measure_text(font_name: PAnsiChar; height: Int32; bold: Boolean;
   text: PAnsiChar): Int32; cdecl;
@@ -2418,7 +3413,7 @@ procedure ngl_set_scroll_mode(node: TNodeHandle; axis, mode: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   if mode <> NGL_SCROLL_AUTO then mode := NGL_SCROLL_OFF;
   if axis = NGL_SCROLL_VERTICAL then n.ScrollVMode := mode
   else if axis = NGL_SCROLL_HORIZONTAL then n.ScrollHMode := mode;
@@ -2430,7 +3425,7 @@ var n: TNode;
 begin
   n := FindNode(node);
   Result := NGL_SCROLL_OFF;
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   if axis = NGL_SCROLL_VERTICAL then Result := n.ScrollVMode
   else if axis = NGL_SCROLL_HORIZONTAL then Result := n.ScrollHMode;
 end;
@@ -2439,7 +3434,7 @@ procedure ngl_set_scrollbar_width(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   n.ScrollWidth := Max(1, Min(256, value));
   ClampScroll(n);
 end;
@@ -2448,14 +3443,14 @@ function ngl_get_scrollbar_width(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then Result := n.ScrollWidth else Result := 0;
+  if (n <> nil) and IsScrollNode(n) then Result := n.ScrollWidth else Result := 0;
 end;
 
 procedure ngl_set_scroll_content_size(node: TNodeHandle; w, h: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   if w > 0 then n.ScrollContentW := w else n.ScrollContentW := 0;
   if h > 0 then n.ScrollContentH := h else n.ScrollContentH := 0;
   ClampScroll(n);
@@ -2465,14 +3460,14 @@ procedure ngl_set_scroll_pos(node: TNodeHandle; x, y: Int32); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then ScrollSet(n, x, y, False);
+  if (n <> nil) and IsScrollNode(n) then ScrollSet(n, x, y, False);
 end;
 
 function ngl_get_scroll_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then begin ClampScroll(n); Result := n.ScrollX; end
+  if (n <> nil) and IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollX; end
   else Result := 0;
 end;
 
@@ -2480,7 +3475,7 @@ function ngl_get_scroll_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then begin ClampScroll(n); Result := n.ScrollY; end
+  if (n <> nil) and IsScrollNode(n) then begin ClampScroll(n); Result := n.ScrollY; end
   else Result := 0;
 end;
 
@@ -2488,7 +3483,7 @@ function ngl_get_scroll_max_x(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then Result := ScrollMax(n, NGL_SCROLL_HORIZONTAL)
+  if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_HORIZONTAL)
   else Result := 0;
 end;
 
@@ -2496,7 +3491,7 @@ function ngl_get_scroll_max_y(node: TNodeHandle): Int32; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then Result := ScrollMax(n, NGL_SCROLL_VERTICAL)
+  if (n <> nil) and IsScrollNode(n) then Result := ScrollMax(n, NGL_SCROLL_VERTICAL)
   else Result := 0;
 end;
 
@@ -2507,7 +3502,7 @@ var
 begin
   n := FindNode(node);
   c := FindNode(child);
-  if (n = nil) or (c = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (c = nil) or (not IsScrollNode(n)) then Exit;
   q := c;
   while (q <> nil) and (q <> n) do q := q.Parent;
   if q = nil then Exit;
@@ -2533,14 +3528,14 @@ procedure ngl_set_scroll_interactive(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n <> nil) and (n.Kind = nkPanel) then n.ScrollInteractive := value;
+  if (n <> nil) and IsScrollNode(n) then n.ScrollInteractive := value;
 end;
 
 procedure ngl_set_scroll_v(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   if value then n.ScrollVMode := NGL_SCROLL_AUTO else n.ScrollVMode := NGL_SCROLL_OFF;
   ClampScroll(n);
 end;
@@ -2549,7 +3544,7 @@ procedure ngl_set_scroll_h(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   if value then n.ScrollHMode := NGL_SCROLL_AUTO else n.ScrollHMode := NGL_SCROLL_OFF;
   ClampScroll(n);
 end;
@@ -2558,14 +3553,14 @@ function ngl_get_scroll_v(node: TNodeHandle): Boolean; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  Result := (n <> nil) and (n.Kind = nkPanel) and (n.ScrollVMode = NGL_SCROLL_AUTO);
+  Result := (n <> nil) and IsScrollNode(n) and (n.ScrollVMode = NGL_SCROLL_AUTO);
 end;
 
 function ngl_get_scroll_h(node: TNodeHandle): Boolean; cdecl;
 var n: TNode;
 begin
   n := FindNode(node);
-  Result := (n <> nil) and (n.Kind = nkPanel) and (n.ScrollHMode = NGL_SCROLL_AUTO);
+  Result := (n <> nil) and IsScrollNode(n) and (n.ScrollHMode = NGL_SCROLL_AUTO);
 end;
 
 procedure ngl_set_scrollbar_image(node: TNodeHandle; axis, part, image_id: Int32;
@@ -2573,7 +3568,7 @@ procedure ngl_set_scrollbar_image(node: TNodeHandle; axis, part, image_id: Int32
 var n: TNode; p: TScrollPart;
 begin
   n := FindNode(node);
-  if (n = nil) or (n.Kind <> nkPanel) then Exit;
+  if (n = nil) or (not IsScrollNode(n)) then Exit;
   p.ImageId := image_id;
   p.L := Max(0, l); p.T := Max(0, t); p.R := Max(0, r); p.B := Max(0, b);
   if scale <= 0 then scale := 1;
@@ -2584,6 +3579,31 @@ begin
   begin
     if axis = NGL_SCROLL_HORIZONTAL then n.ScrollStyleH[part] := p
     else n.ScrollStyleV[part] := p;
+  end;
+end;
+
+procedure ngl_set_part_image(node: TNodeHandle; part, image_id: Int32;
+  l, t, r, b: Int32; scale: Single); cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if n = nil then Exit;
+  SetSkinPart(n, part, image_id, l, t, r, b, scale);
+end;
+
+function ngl_get_part_image(node: TNodeHandle; part: Int32): Int32; cdecl;
+var
+  n: TNode;
+  p: TImageSlice;
+begin
+  n := FindNode(node);
+  if (n = nil) or (part < 0) or (part >= Length(n.Skin)) then
+    Result := -1
+  else
+  begin
+    p := n.Skin[part];
+    Result := p.ImageId;
   end;
 end;
 
