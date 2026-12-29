@@ -485,9 +485,12 @@ type
     FFontSize: Integer;
     FFontColor: TNgColor;
     FBold: Boolean;
+    FTabsVisible: Boolean;
     FOnChange: TNgChangeEvent;
     procedure SetIndex(AValue: Integer);
     function GetIndex: Integer;
+    procedure SetTabsVisible(AValue: Boolean);
+    function GetTabsVisible: Boolean;
     procedure SetColor(AValue: TNgColor);
     procedure SetBorder(AValue: Boolean);
     procedure SetFontName(const AValue: string);
@@ -502,6 +505,7 @@ type
     procedure DoValueChange(AValue: Integer); override;
     function AddPage(const ACaption: string): TNgPage;
     property Index: Integer read GetIndex write SetIndex;
+    property TabsVisible: Boolean read GetTabsVisible write SetTabsVisible;
     property Color: TNgColor read FColor write SetColor;
     property Border: Boolean read FBorder write SetBorder;
     property FontName: string read FFontName write SetFontName;
@@ -2133,6 +2137,7 @@ begin
   FFontSize := 16;
   FFontColor := $CCCCCCFF;
   FBold := False;
+  FTabsVisible := True;
   FOnChange := nil;
   inherited Create(AParent);
   SetColor(FColor);
@@ -2141,11 +2146,14 @@ begin
   SetFontSize(FFontSize);
   SetFontColor(FFontColor);
   SetBold(FBold);
+  SetTabsVisible(FTabsVisible);
 end;
 
 function TNgPages.CreateNative(AParentHandle: TnglNode): TnglNode;
 begin
   Result := ngl_create_pages(AParentHandle);
+  if (Result <> 0) and (not FTabsVisible) then
+    ngl_set_tabs_visible(Result, Ord(FTabsVisible));
 end;
 
 procedure TNgPages.SetIndex(AValue: Integer);
@@ -2156,6 +2164,20 @@ end;
 function TNgPages.GetIndex: Integer;
 begin
   if FHandle <> 0 then Result := ngl_get_index(FHandle) else Result := -1;
+end;
+
+procedure TNgPages.SetTabsVisible(AValue: Boolean);
+begin
+  FTabsVisible := AValue;
+  if FHandle <> 0 then ngl_set_tabs_visible(FHandle, Ord(FTabsVisible));
+end;
+
+function TNgPages.GetTabsVisible: Boolean;
+begin
+  if FHandle <> 0 then
+    Result := ngl_get_tabs_visible(FHandle) <> 0
+  else
+    Result := FTabsVisible;
 end;
 
 procedure TNgPages.SetColor(AValue: TNgColor);

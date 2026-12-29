@@ -12,6 +12,7 @@ type
   TPickDialogKind = (pdkFolder, pdkProject, pdkPng);
 
 function PickDialog(kind: TPickDialogKind; title, initial: PAnsiChar): PAnsiChar;
+function PickColor(title: PAnsiChar; initial: LongWord; outRGBA: PLongWord): Integer;
 function DialogLastError: string;
 
 implementation
@@ -24,6 +25,8 @@ function CoInitializeEx(pvReserved: Pointer; coinit: LongWord): Integer; stdcall
 procedure CoUninitialize; stdcall; external 'ole32.dll' name 'CoUninitialize';
 
 const
+  CC_RGBINIT = $00000001;
+  CC_FULLOPEN = $00000002;
   IID_IFileOpenDialog: TGUID = '{d57c7288-d4ad-4768-be02-9d969532d960}';
   IID_IShellItem: TGUID = '{43826d1e-e718-42ee-bc55-a1e261c37bfe}';
   { SIGDN_FILESYSPATH ($80058000) в shlobj объявлен беззнаковой константой,
@@ -37,6 +40,7 @@ function SHCreateItemFromParsingName(pszPath: LPCWSTR; pbc: Pointer;
 var
   DialogBuf: AnsiString = '';
   LastErr: string = '';
+  CustColors: array[0..15] of COLORREF;
 
 function DialogLastError: string;
 begin
@@ -149,6 +153,54 @@ begin
   if path <> '' then
     DialogBuf := AnsiString(UTF8Encode(UnicodeString(path)));
   Result := PAnsiChar(DialogBuf);
+end;
+
+function RGBAtoColorRef(v: LongWord): COLORREF;
+var
+  r, g, b: LongWord;
+begin
+  r := (v shr 24) and $FF;
+  g := (v shr 16) and $FF;
+  b := (v shr 8) and $FF;
+  Result := COLORREF(r or (g shl 8) or (b shl 16));
+end;
+
+function ColorRefToRGBA(c: COLORREF; alpha: LongWord): LongWord;
+var
+  r, g, b: LongWord;
+begin
+  r := LongWord(c) and $FF;
+  g := (LongWord(c) shr 8) and $FF;
+  b := (LongWord(c) shr 16) and $FF;
+  Result := (r shl 24) or (g shl 16) or (b shl 8) or (alpha and $FF);
+end;
+
+function PickColor(title: PAnsiChar; initial: LongWord; outRGBA: PLongWord): Integer;
+var
+  cc: TCHOOSECOLORW;
+  alpha: LongWord;
+begin
+  LastErr := '';
+  Result := 0;
+  if outRGBA = nil then
+  begin
+    LastErr := 'PickColor: output pointer is nil';
+    Exit;
+  end;
+  { ChooseColorW does not show a custom title; title stays part of the
+    cross-platform signature. Alpha is not editable here, so it is preserved. }
+  alpha := initial and $FF;
+  FillChar(cc, SizeOf(cc), 0);
+  cc.lStructSize := SizeOf(cc);
+  cc.hwndOwner := GetActiveWindow;
+  cc.rgbResult := RGBAtoColorRef(initial);
+  cc.lpCustColors := @CustColors[0];
+  cc.Flags := CC_RGBINIT or CC_FULLOPEN;
+  if ChooseColorW(@cc) then
+  begin
+    outRGBA^ := ColorRefToRGBA(cc.rgbResult, alpha);
+    Result := 1;
+  end;
 end;
 
 end.

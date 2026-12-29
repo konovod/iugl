@@ -13,6 +13,7 @@ type
   TPickDialogKind = (pdkFolder, pdkProject, pdkPng);
 
 function PickDialog(kind: TPickDialogKind; title, initial: PAnsiChar): PAnsiChar;
+function PickColor(title: PAnsiChar; initial: LongWord; outRGBA: PLongWord): Integer;
 function DialogLastError: string;
 
 implementation
@@ -21,7 +22,13 @@ const
   GTK_FILE_CHOOSER_ACTION_OPEN = 0;
   GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER = 2;
   GTK_RESPONSE_ACCEPT = -3;
+  GTK_RESPONSE_CANCEL = -6;
   GTK_WIN_POS_CENTER = 1;
+
+type
+  TGdkRGBA = record
+    r, g, b, a: Single;
+  end;
 
 function gtk_init_check(argc: PInteger; argv: PPChar): Integer; cdecl; external 'gtk-3';
 procedure gtk_disable_setlocale; cdecl; external 'gtk-3';
@@ -39,6 +46,10 @@ procedure gtk_file_chooser_set_action(chooser: Pointer; action: Integer); cdecl;
 function gtk_file_chooser_set_current_folder(chooser: Pointer;
   filename: PAnsiChar): Integer; cdecl; external 'gtk-3';
 function gtk_file_chooser_get_filename(chooser: Pointer): PAnsiChar; cdecl; external 'gtk-3';
+function gtk_color_chooser_dialog_new(title: PAnsiChar; parent: Pointer): Pointer; cdecl; external 'gtk-3';
+procedure gtk_color_chooser_set_use_alpha(chooser: Pointer; use_alpha: Integer); cdecl; external 'gtk-3';
+procedure gtk_color_chooser_set_rgba(chooser: Pointer; color: Pointer); cdecl; external 'gtk-3';
+procedure gtk_color_chooser_get_rgba(chooser: Pointer; color: Pointer); cdecl; external 'gtk-3';
 procedure gtk_file_chooser_add_filter(chooser, filter: Pointer); cdecl; external 'gtk-3';
 procedure gtk_file_chooser_set_filter(chooser, filter: Pointer); cdecl; external 'gtk-3';
 function gtk_file_filter_new: Pointer; cdecl; external 'gtk-3';
@@ -214,6 +225,76 @@ begin
     gtk_widget_destroy(dialog);
   end;
   Result := PAnsiChar(DialogBuf);
+end;
+
+function ChannelToByte(v: Single): LongWord;
+begin
+  if v <= 0.0 then
+    Result := 0
+  else if v >= 1.0 then
+    Result := 255
+  else
+    Result := LongWord(Round(v * 255.0));
+  if Result > 255 then Result := 255;
+end;
+
+function PickColor(title: PAnsiChar; initial: LongWord; outRGBA: PLongWord): Integer;
+var
+  titleW: UnicodeString;
+  titleU: UTF8String;
+  dialog: Pointer;
+  response: Integer;
+  rgbaIn, rgbaOut: TGdkRGBA;
+begin
+  LastErr := '';
+  Result := 0;
+  if outRGBA = nil then
+  begin
+    LastErr := 'PickColor: output pointer is nil';
+    Exit;
+  end;
+  if not EnsureGTK then Exit;
+
+  if title <> nil then
+    titleW := UTF8Decode(string(AnsiString(title)))
+  else
+    titleW := '';
+  if titleW = '' then
+    titleW := 'Выберите цвет';
+  titleU := UTF8Encode(titleW);
+
+  rgbaIn.r := ((initial shr 24) and $FF) / 255.0;
+  rgbaIn.g := ((initial shr 16) and $FF) / 255.0;
+  rgbaIn.b := ((initial shr 8) and $FF) / 255.0;
+  rgbaIn.a := (initial and $FF) / 255.0;
+
+  dialog := gtk_color_chooser_dialog_new(PAnsiChar(titleU), nil);
+  if dialog = nil then
+  begin
+    LastErr := 'GTK3: cannot create color chooser dialog';
+    Exit;
+  end;
+  try
+    gtk_window_set_modal(dialog, 1);
+    gtk_window_set_position(dialog, GTK_WIN_POS_CENTER);
+    gtk_dialog_add_button(dialog, 'Cancel', GTK_RESPONSE_CANCEL);
+    gtk_dialog_add_button(dialog, 'Select', GTK_RESPONSE_ACCEPT);
+    gtk_color_chooser_set_use_alpha(dialog, 1);
+    gtk_color_chooser_set_rgba(dialog, @rgbaIn);
+    response := gtk_dialog_run(dialog);
+    if response = GTK_RESPONSE_ACCEPT then
+    begin
+      FillChar(rgbaOut, SizeOf(rgbaOut), 0);
+      gtk_color_chooser_get_rgba(dialog, @rgbaOut);
+      outRGBA^ := (ChannelToByte(rgbaOut.r) shl 24) or
+                  (ChannelToByte(rgbaOut.g) shl 16) or
+                  (ChannelToByte(rgbaOut.b) shl 8) or
+                  ChannelToByte(rgbaOut.a);
+      Result := 1;
+    end;
+  finally
+    gtk_widget_destroy(dialog);
+  end;
 end;
 
 end.

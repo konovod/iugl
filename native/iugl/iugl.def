@@ -37,6 +37,7 @@ ngl_wait_process
 ngl_set_clip_children
 ngl_node_valid
 ngl_pick_png
+ngl_pick_color
 ngl_pick_project
 ngl_pick_folder
 ngl_get_focus
@@ -57,6 +58,7 @@ ngl_load_images
 ngl_get_checked
 ngl_get_button_pressed
 ngl_get_index
+ngl_get_tabs_visible
 ngl_get_value
 ngl_set_vert_scroll
 ngl_set_horiz_scroll
@@ -66,6 +68,7 @@ ngl_set_all_lines
 ngl_set_line
 ngl_set_lines_count
 ngl_set_index
+ngl_set_tabs_visible
 ngl_set_checked
 ngl_set_button_pressed
 ngl_set_value

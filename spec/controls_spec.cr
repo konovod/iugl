@@ -318,4 +318,85 @@ describe "Memo, ComboBox and Pages" do
     GUI.apply_updates
     IUGL.get_index(pages.handle).should eq(-1)
   end
+
+  it "hides Pages tabs without changing selection or normalizing early" do
+    form = controls_form
+    host = form.host.not_nil!
+    pages = GUI::Pages.new(host, width: 300, height: 200)
+    first = GUI::Page.new(pages, text: "First")
+    GUI::Label.new(first, text: "one")
+    second = GUI::Page.new(pages, text: "Second")
+    GUI::Label.new(second, text: "two")
+    changed = 0
+    pages.on_change { |_e| changed += 1 }
+    GUI.apply_updates
+
+    pages.tabs_visible.should be_true
+    IUGL.get_tabs_visible(pages.handle).should be_true
+    IUGL.get_index(pages.handle).should eq(0)
+    visible_y = IUGL.get_y(first.handle)
+    visible_h = IUGL.get_h(first.handle)
+    visible_y.should be > 0
+    visible_h.should eq(200 - visible_y)
+
+    pages.index = 1
+    GUI.apply_updates
+    IUGL.get_index(pages.handle).should eq(1)
+    IUGL.pending_events.should eq(0)
+
+    pages.tabs_visible = false
+    GUI.apply_updates
+    pages.tabs_visible.should be_false
+    IUGL.get_tabs_visible(pages.handle).should be_false
+    IUGL.get_index(pages.handle).should eq(1)
+    {IUGL.get_y(first.handle), IUGL.get_y(second.handle)}.should eq({0, 0})
+    {IUGL.get_h(first.handle), IUGL.get_h(second.handle)}.should eq({200, 200})
+    IUGL.pending_events.should eq(0)
+    GUI.dispatch_events
+    changed.should eq(0)
+
+    pages.index = 0
+    GUI.apply_updates
+    IUGL.get_index(pages.handle).should eq(0)
+    IUGL.pending_events.should eq(0)
+    GUI.dispatch_events
+    changed.should eq(0)
+
+    pages.tabs_visible = true
+    GUI.apply_updates
+    pages.tabs_visible.should be_true
+    IUGL.get_index(pages.handle).should eq(0)
+    IUGL.get_y(first.handle).should eq(visible_y)
+    IUGL.get_h(first.handle).should eq(visible_h)
+    IUGL.pending_events.should eq(0)
+  end
+
+  it "applies tabs_visible from constructor args and normalizes hidden Pages" do
+    form = controls_form
+    host = form.host.not_nil!
+    pages = GUI::Pages.new(host, width: 120, height: 80, tabs_visible: false)
+    first = GUI::Page.new(pages, text: "First")
+    second = GUI::Page.new(pages, text: "Second")
+    GUI.apply_updates
+
+    IUGL.get_tabs_visible(pages.handle).should be_false
+    pages.tabs_visible.should be_false
+    IUGL.get_y(first.handle).should eq(0)
+    IUGL.get_h(first.handle).should eq(80)
+
+    pages.index = 1
+    GUI.apply_updates
+    IUGL.get_index(pages.handle).should eq(1)
+    second.visible = false
+    GUI.apply_updates
+    IUGL.get_index(pages.handle).should eq(0)
+    first.visible = false
+    GUI.apply_updates
+    IUGL.get_index(pages.handle).should eq(-1)
+
+    empty = GUI::Pages.new(host, width: 100, height: 60, tabs_visible: false)
+    GUI.apply_updates
+    IUGL.get_tabs_visible(empty.handle).should be_false
+    IUGL.get_index(empty.handle).should eq(-1)
+  end
 end

@@ -98,9 +98,12 @@ end.
   `ScrollMaxX/Y`, `ScrollTo(X, Y)`.
 - `TNgComboBox` — `Items` (строки через `#10`), `Index`/`ItemIndex`, `Color`,
   `Border`, шрифт, `OnChange(Sender, AValue)` (выбранный индекс).
-- `TNgPages` — `Index`, `Color`, `Border`, шрифт, `OnChange` и
-  `AddPage(Caption): TNgPage`; `TNgPage.Caption`/`OnChange`, дети создаются с
-  родителем-страницей. `AddPage` возвращает страницу-контейнер.
+- `TNgPages` — `Index`, `TabsVisible` (по умолчанию `True`), `Color`, `Border`,
+  шрифт, `OnChange` и `AddPage(Caption): TNgPage`; `TNgPage.Caption`/`OnChange`,
+  дети создаются с родителем-страницей. `AddPage` возвращает страницу-контейнер.
+  `TabsVisible = False` скрывает полосу вкладок: выбранная страница занимает всю
+  площадь `TNgPages`, выбор меняется только программно через `Index`, событий
+  при переключении видимости нет.
 - `TNgSlider` — `Value` 0..100, `Vertical`, `OnChange(Sender, AValue)`.
 - `TNgProgressBar` — `Value` 0..100, `Vertical`, без событий.
 - `TNgFlow` — раскладка детей: `Vertical`, `Autowrap`, `Border`. Размер

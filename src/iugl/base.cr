@@ -567,9 +567,32 @@ module GUI
 
   # Convert a raw native event into the semantic events of the iugl API and
   # call the declarative handlers registered on the target components.
+  # Optional application-level event hook. It receives every raw native event
+  # before semantic dispatch and returns true when the event has been consumed.
+  # This is the single owner of the native queue: screens use it for shortcuts,
+  # window resize and raw surfaces without polling IUGL themselves.
+  @@raw_event_filter : Proc(RawEvent, Bool)? = nil
+
+  def self.raw_event_filter=(handler : Proc(RawEvent, Bool)?)
+    @@raw_event_filter = handler
+  end
+
+  def self.focused_component : Component?
+    handle = IUGL.get_focus
+    return nil if handle == 0
+    BY_HANDLE[handle]?
+  end
+
+  def self.blur
+    IUGL.set_focus(0_u64)
+  end
+
   def self.dispatch_events
     raw = RawEvent.new
     while IUGL.poll_event(pointerof(raw).as(Void*)) != 0
+      if filter = @@raw_event_filter
+        next if filter.call(raw)
+      end
       comp = BY_HANDLE[raw.node]?
       next unless comp
       case IUGL::RawEventType.new(raw.type)
@@ -624,6 +647,28 @@ module GUI
 
   def self.run(mainform, &tick : Float64 -> Nil)
     IUGL.app_init
+    run_loop(mainform, &tick)
+  end
+
+  def self.run(mainform)
+    run(mainform) { |_dt| }
+  end
+
+  # Same frame loop, but opens the normal resizable editor window instead of
+  # the native fullscreen application window.
+  def self.run_windowed(mainform, title : String, width : Int32, height : Int32,
+                        min_width : Int32, min_height : Int32, &tick : Float64 -> Nil)
+    code = IUGL.app_init_windowed(title, width, height, min_width, min_height)
+    raise "iugl initialization failed (#{code})" if code != 0
+    run_loop(mainform, &tick)
+  end
+
+  def self.run_windowed(mainform, title : String, width : Int32, height : Int32,
+                        min_width : Int32, min_height : Int32)
+    run_windowed(mainform, title, width, height, min_width, min_height) { |_dt| }
+  end
+
+  private def self.run_loop(mainform, &tick : Float64 -> Nil)
     mainform.actual_init
     STATE.forms_to_init.each { |f| f.actual_init unless f == mainform }
     STATE.forms_to_init.clear
@@ -651,9 +696,5 @@ module GUI
       budget = FRAME_TIME - spent
       sleep budget.seconds if budget > 0.0005
     end
-  end
-
-  def self.run(mainform)
-    run(mainform) { |_dt| }
   end
 end

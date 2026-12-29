@@ -27,6 +27,7 @@ ngl_set_layout_align (Client/Top/Bottom/Left/Right/Center для обычных 
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
 ngl_set_button_pressed / ngl_get_button_pressed
+ngl_set_tabs_visible / ngl_get_tabs_visible
 ngl_set_parent / ngl_move_node / ngl_raise / ngl_destroy
 ngl_load_images / ngl_measure_text / ngl_set_font_mode / ngl_set_caret_enabled
 ngl_poll_event / ngl_capture_png / ngl_paint_count / ngl_pending_events
@@ -104,6 +105,17 @@ Crystal-обёртка (`src/iugl/base.cr`) преобразует сырые с
   (действителен до следующего вызова) или пустую строку при отмене/ошибке.
   На Windows диалоги имеют адресную строку и позволяют вставить путь; на
   Linux для ошибки инициализации GTK смотрите `ngl_last_error`.
+- `ngl_pick_color(title, initial_rgba, out_rgba)` — системный диалог выбора
+  цвета. `initial_rgba` и `*out_rgba` — цвет в формате `#RRGGBBAA`
+  (`0xRRGGBBAA`: старший байт — красный, младший — альфа). Возвращает `1`,
+  если цвет выбран, и `0` при отмене или ошибке; при ошибке текст пишется в
+  `ngl_last_error`, а `out_rgba` в этом случае не изменяется. На Windows
+  используется `ChooseColorW` (`CC_RGBINIT | CC_FULLOPEN`): альфа-канал
+  диалог не редактирует, поэтому исходный alpha сохраняется. На Linux
+  используется GTK3 `GtkColorChooserDialog` с включённой прозрачностью
+  (`gtk_color_chooser_set_use_alpha`), так что alpha можно менять. `title` —
+  заголовок UTF-8 (на Windows стандартный диалог показывает собственный
+  заголовок).
 - `ngl_request_render()` и `ngl_wait_process(timeout_ms)` — режим отрисовки
   по требованию для редактора: `wait_process` забирает сообщения окна,
   разбирает ввод и рисует кадр только если были сообщения/события или
@@ -151,7 +163,12 @@ l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера ча�
 `ngl_create_pages` создаёт контейнер, `ngl_pages_add_page` добавляет страницу и
 возвращает её handle; выбор страницы — `ngl_set_index`, `Change` приходит на
 `Pages` и на выбранную `Page` с индексом. Программные `ngl_set_index` событий
-не порождают.
+не порождают. `ngl_set_tabs_visible(node, value)` и `ngl_get_tabs_visible(node)`
+скрывают/показывают полосу вкладок `Pages` (по умолчанию `true`); для других
+узлов setter ничего не делает, getter возвращает `0`. При скрытой полосе
+страницы занимают всю площадь `Pages`, клики в области полосы не выбирают
+вкладки, а `index` и события не меняются; переключение остаётся программным
+через `ngl_set_index`.
 
 ## Сборка
 

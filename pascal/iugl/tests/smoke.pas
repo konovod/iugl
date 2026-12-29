@@ -170,11 +170,17 @@ begin
       Pages := TNgPages.Create(Panel);
       Pages.SetBounds(40, 340, 480, 80);
       Pages.Visible := False;
+      if not Pages.TabsVisible then
+        Halt(27);
+      Pages.TabsVisible := False;
+      if Pages.TabsVisible then
+        Halt(28);
       Page := Pages.AddPage('First');
       Pages.AddPage('Second');
       Pages.Index := 1;
+      Pages.TabsVisible := True;
       Pages.OnChange := @OnValueChange;
-      if (Pages.Index <> 1) or (Page.Caption <> 'First') then
+      if (Pages.Index <> 1) or (Page.Caption <> 'First') or (not Pages.TabsVisible) then
         Halt(22);
       Slider := TNgSlider.Create(Panel);
       Slider.SetBounds(290, 245, 260, 32);

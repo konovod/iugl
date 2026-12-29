@@ -230,6 +230,7 @@ NGL_API void ngl_set_value(ngl_node node, int32_t value);
 NGL_API void ngl_set_button_pressed(ngl_node node, int32_t value);
 NGL_API void ngl_set_checked(ngl_node node, int value);
 NGL_API void ngl_set_index(ngl_node node, int32_t value);
+NGL_API void ngl_set_tabs_visible(ngl_node node, int value);
 NGL_API void ngl_set_lines_count(ngl_node node, int32_t value);
 NGL_API void ngl_set_line(ngl_node node, int32_t index, const char* value);
 NGL_API void ngl_set_all_lines(ngl_node node, const char* value);
@@ -240,6 +241,7 @@ NGL_API void ngl_set_vert_scroll(ngl_node node, int value);
 NGL_API int32_t ngl_get_value(ngl_node node);
 NGL_API int32_t ngl_get_button_pressed(ngl_node node);
 NGL_API int32_t ngl_get_index(ngl_node node);
+NGL_API int32_t ngl_get_tabs_visible(ngl_node node);
 NGL_API int32_t ngl_get_checked(ngl_node node);
 
 /* Tree nodes: ids remain stable until removed/cleared; -1 is none/no parent.
@@ -273,6 +275,8 @@ NGL_API ngl_node ngl_get_focus(void);
 NGL_API const char* ngl_pick_folder(const char* title, const char* initial);
 NGL_API const char* ngl_pick_project(const char* title, const char* initial);
 NGL_API const char* ngl_pick_png(const char* title, const char* initial);
+NGL_API int32_t ngl_pick_color(const char* title, uint32_t initial_rgba,
+                               uint32_t* out_rgba);
 NGL_API int32_t ngl_node_valid(ngl_node node);
 NGL_API int32_t ngl_wait_process(int32_t timeout_ms);
 NGL_API void ngl_request_render(void);

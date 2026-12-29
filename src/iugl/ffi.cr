@@ -290,6 +290,7 @@ lib LibIUGL
   fun set_button_pressed = ngl_set_button_pressed(c : MyComponent, value : Bool)
   fun set_checked = ngl_set_checked(c : MyComponent, value : Bool)
   fun set_index = ngl_set_index(c : MyComponent, value : Int32)
+  fun set_tabs_visible = ngl_set_tabs_visible(c : MyComponent, value : Bool)
   fun set_lines_count = ngl_set_lines_count(c : MyComponent, value : Int32)
   fun set_line = ngl_set_line(c : MyComponent, index : Int32, value : UInt8*)
   fun set_all_lines = ngl_set_all_lines(c : MyComponent, value : UInt8*)
@@ -331,6 +332,7 @@ lib LibIUGL
   fun get_value = ngl_get_value(c : MyComponent) : Int32
   fun get_button_pressed = ngl_get_button_pressed(c : MyComponent) : Bool
   fun get_index = ngl_get_index(c : MyComponent) : Int32
+  fun get_tabs_visible = ngl_get_tabs_visible(c : MyComponent) : Bool
   fun get_checked = ngl_get_checked(c : MyComponent) : Bool
 
   fun load_images = ngl_load_images(images_dir : UInt8*, checksum : UInt8*) : Int32
@@ -391,6 +393,7 @@ lib LibIUGL
   fun pick_folder = ngl_pick_folder(title : UInt8*, initial : UInt8*) : UInt8*
   fun pick_project = ngl_pick_project(title : UInt8*, initial : UInt8*) : UInt8*
   fun pick_png = ngl_pick_png(title : UInt8*, initial : UInt8*) : UInt8*
+  fun pick_color = ngl_pick_color(title : UInt8*, initial_rgba : UInt32, out_rgba : UInt32*) : Int32
   fun node_valid = ngl_node_valid(c : MyComponent) : Int32
   fun wait_process = ngl_wait_process(timeout_ms : Int32) : Int32
   fun request_render = ngl_request_render
@@ -544,6 +547,10 @@ module IUGL
 
   def self.set_index(c : MyComponent, value : Int32)
     LibIUGL.set_index(c, value)
+  end
+
+  def self.set_tabs_visible(c : MyComponent, value : Bool)
+    LibIUGL.set_tabs_visible(c, value)
   end
 
   def self.set_lines_count(c : MyComponent, value : Int32)
@@ -700,6 +707,10 @@ module IUGL
 
   def self.get_index(c : MyComponent) : Int32
     LibIUGL.get_index(c)
+  end
+
+  def self.get_tabs_visible(c : MyComponent) : Bool
+    LibIUGL.get_tabs_visible(c)
   end
 
   def self.get_checked(c : MyComponent) : Bool
@@ -917,6 +928,14 @@ module IUGL
 
   def self.pick_png(title : String | UInt8*, initial : String | UInt8*) : UInt8*
     LibIUGL.pick_png((title.is_a?(String) ? title.to_unsafe : title), (initial.is_a?(String) ? initial.to_unsafe : initial))
+  end
+
+  # Shows the system color dialog seeded with +initial_rgba+ (#RRGGBBAA as
+  # UInt32). Returns the chosen color or nil on cancel/error.
+  def self.pick_color(title : String | UInt8*, initial_rgba : UInt32) : UInt32?
+    out_rgba = 0_u32
+    ok = LibIUGL.pick_color((title.is_a?(String) ? title.to_unsafe : title), initial_rgba, pointerof(out_rgba))
+    ok != 0 ? out_rgba : nil
   end
 
   def self.node_valid(c : MyComponent) : Int32

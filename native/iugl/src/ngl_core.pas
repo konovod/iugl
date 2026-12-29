@@ -191,6 +191,7 @@ procedure ngl_set_value(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_button_pressed(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_checked(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_index(node: TNodeHandle; value: Int32); cdecl;
+procedure ngl_set_tabs_visible(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_lines_count(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_line(node: TNodeHandle; index: Int32; value: PAnsiChar); cdecl;
 procedure ngl_set_all_lines(node: TNodeHandle; value: PAnsiChar); cdecl;
@@ -201,6 +202,7 @@ procedure ngl_set_vert_scroll(node: TNodeHandle; value: Boolean); cdecl;
 function ngl_get_value(node: TNodeHandle): Int32; cdecl;
 function ngl_get_button_pressed(node: TNodeHandle): Int32; cdecl;
 function ngl_get_index(node: TNodeHandle): Int32; cdecl;
+function ngl_get_tabs_visible(node: TNodeHandle): Int32; cdecl;
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
 
 function ngl_tree_add_node(node: TNodeHandle; parent_id: Int32;
@@ -230,6 +232,7 @@ function ngl_get_focus: TNodeHandle; cdecl;
 function ngl_pick_folder(title, initial: PAnsiChar): PAnsiChar; cdecl;
 function ngl_pick_project(title, initial: PAnsiChar): PAnsiChar; cdecl;
 function ngl_pick_png(title, initial: PAnsiChar): PAnsiChar; cdecl;
+function ngl_pick_color(title: PAnsiChar; initial_rgba: LongWord; out_rgba: PLongWord): Int32; cdecl;
 function ngl_node_valid(node: TNodeHandle): Int32; cdecl;
 function ngl_wait_process(timeout_ms: Int32): Int32; cdecl;
 procedure ngl_request_render; cdecl;
@@ -321,6 +324,7 @@ type
     ScrollStyleV, ScrollStyleH: array[0..3] of TScrollPart;
     ScrollCorner: TScrollPart;
     Checked, ButtonPressed: Boolean;
+    TabsVisible: Boolean;
     Value: Integer;
     Vertical, FlowAutowrap: Boolean;
     FlowLimitW, FlowLimitH: Integer;
@@ -416,6 +420,7 @@ begin
   ViewOffY := 0;
   Checked := False;
   ButtonPressed := False;
+  TabsVisible := True;
   Value := 50;
   Vertical := False;
   FlowAutowrap := False;
@@ -1932,7 +1937,7 @@ var
 begin
   if (N = nil) or (N.Kind <> nkPages) then Exit;
   NormalizePages(N);
-  tabH := PagesTabHeight(N);
+  if N.TabsVisible then tabH := PagesTabHeight(N) else tabH := 0;
   for i := 0 to N.Children.Count - 1 do
   begin
     c := TNode(N.Children[i]);
@@ -2264,6 +2269,7 @@ var
 begin
   Result := -1;
   if (N = nil) or (N.Kind <> nkPages) then Exit;
+  if not N.TabsVisible then Exit;
   nr := NodeGlobalRect(N);
   lx := PX - nr.L;
   ly := PY - nr.T;
@@ -3607,42 +3613,45 @@ var
 begin
   if (not N.Transparent) and (AlphaOf(N.Color) > 0) then
     R_Quad(AX, AY, N.W, N.H, N.Color);
-  tabH := PagesTabHeight(N);
-  if tabH > N.H then tabH := N.H;
-  R_Quad(AX + 1, AY + 1, Max(0, N.W - 2), Max(0, tabH - 1),
-    C(24, 27, 26, 255));
-  idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
-  x := AX + 1;
-  for i := 0 to N.Children.Count - 1 do
+  if N.TabsVisible then
   begin
-    pg := TNode(N.Children[i]);
-    if (pg.Kind <> nkPage) or (not pg.Visible) then Continue;
-    rem := AX + N.W - 1 - x;
-    if rem <= 0 then Break;
-    w := PagesTabWidth(N, pg, idx);
-    if w > rem then w := rem;
-    selected := N.Index = i;
-    if selected then
+    tabH := PagesTabHeight(N);
+    if tabH > N.H then tabH := N.H;
+    R_Quad(AX + 1, AY + 1, Max(0, N.W - 2), Max(0, tabH - 1),
+      C(24, 27, 26, 255));
+    idx := FontGet(N.FontName, Max(1, N.FontHeight), WeightOf(N));
+    x := AX + 1;
+    for i := 0 to N.Children.Count - 1 do
     begin
-      R_Quad(x, AY + 1, w, Max(0, tabH - 1), N.Color);
-      R_Quad(x, AY + 1, w, 2, C(76, 141, 255, 255));
-    end
-    else
-      R_Quad(x, AY + 1, w, Max(0, tabH - 1), C(30, 34, 32, 255));
-    r := RectMake(x + 6, AY + 2, x + w - 6, AY + tabH);
-    if not RectEmpty(r) then
-    begin
-      R_SetClip(r.L, r.T, r.R - r.L, r.B - r.T);
-      baseline := AY + (tabH - FontHeight(idx)) div 2 + FontAscent(idx);
+      pg := TNode(N.Children[i]);
+      if (pg.Kind <> nkPage) or (not pg.Visible) then Continue;
+      rem := AX + N.W - 1 - x;
+      if rem <= 0 then Break;
+      w := PagesTabWidth(N, pg, idx);
+      if w > rem then w := rem;
+      selected := N.Index = i;
       if selected then
-        TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
-          C(235, 238, 242, 255))
+      begin
+        R_Quad(x, AY + 1, w, Max(0, tabH - 1), N.Color);
+        R_Quad(x, AY + 1, w, 2, C(76, 141, 255, 255));
+      end
       else
-        TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
-          N.FontColor);
-      R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+        R_Quad(x, AY + 1, w, Max(0, tabH - 1), C(30, 34, 32, 255));
+      r := RectMake(x + 6, AY + 2, x + w - 6, AY + tabH);
+      if not RectEmpty(r) then
+      begin
+        R_SetClip(r.L, r.T, r.R - r.L, r.B - r.T);
+        baseline := AY + (tabH - FontHeight(idx)) div 2 + FontAscent(idx);
+        if selected then
+          TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
+            C(235, 238, 242, 255))
+        else
+          TextOutAt(idx, x + 10, baseline, FitText(idx, pg.Text, Max(0, w - 16)),
+            N.FontColor);
+        R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
+      end;
+      x := x + w;
     end;
-    x := x + w;
   end;
   if N.Border then
     R_Frame(AX, AY, N.W, N.H, 1, C(78, 83, 76, 255));
@@ -4758,6 +4767,16 @@ begin
     n.Checked := value;
 end;
 
+procedure ngl_set_tabs_visible(node: TNodeHandle; value: Boolean); cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkPages) then Exit;
+  n.TabsVisible := value;
+  LayoutDirty := True;
+end;
+
 procedure ngl_set_index(node: TNodeHandle; value: Int32); cdecl;
 var n: TNode; r, count: Integer;
 begin
@@ -4946,6 +4965,13 @@ begin
     Result := n.Index
   else
     Result := 0;
+end;
+
+function ngl_get_tabs_visible(node: TNodeHandle): Int32; cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkPages) and n.TabsVisible then Result := 1 else Result := 0;
 end;
 
 function ngl_get_checked(node: TNodeHandle): Int32; cdecl;
@@ -5254,6 +5280,21 @@ end;
 function ngl_pick_png(title, initial: PAnsiChar): PAnsiChar; cdecl;
 begin
   Result := PickDialog(pdkPng, title, initial);
+  if DialogLastError <> '' then LastError := DialogLastError;
+end;
+
+function ngl_pick_color(title: PAnsiChar; initial_rgba: LongWord; out_rgba: PLongWord): Int32; cdecl;
+begin
+  Result := 0;
+  try
+    Result := PickColor(title, initial_rgba, out_rgba);
+  except
+    on E: Exception do
+    begin
+      LastError := E.Message;
+      Result := 0;
+    end;
+  end;
   if DialogLastError <> '' then LastError := DialogLastError;
 end;
 

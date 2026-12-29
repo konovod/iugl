@@ -143,6 +143,8 @@ module GUI
     # pult: exact pixel font and text placement
     gui_property text_align : IUGL::TextAlign = IUGL::TextAlign::Left
     gui_property text_layout : IUGL::TextLayout = IUGL::TextLayout::Top
+    # Composite controls keep labels/children from swallowing pointer clicks.
+    gui_property click_through : Bool = false
 
     protected def default_width : Int32
       measured_text_width + LABEL_PAD_X
@@ -530,6 +532,7 @@ module GUI
     include FillParentDefaults
 
     gui_property index : Int32 = 0, active: true
+    gui_property tabs_visible : Bool = true, active: true
     gui_property font_name : String = "default"
     gui_property font_size : Int32 = DEFAULT_FONT_HEIGHT
     gui_property font_color : UInt32 = 0

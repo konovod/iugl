@@ -198,6 +198,7 @@ procedure ngl_set_value(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_button_pressed(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_checked(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_index(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
+procedure ngl_set_tabs_visible(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_lines_count(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_line(node: TnglNode; index: Int32; value: PAnsiChar); cdecl; external NGL_LIB;
 procedure ngl_set_all_lines(node: TnglNode; value: PAnsiChar); cdecl; external NGL_LIB;
@@ -206,6 +207,7 @@ procedure ngl_set_flow_scrollable(node: TnglNode; value: Int32); cdecl; external
 function ngl_get_value(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_button_pressed(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_index(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_get_tabs_visible(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_get_checked(node: TnglNode): Int32; cdecl; external NGL_LIB;
 
 function ngl_load_images(directory, checksum_ignored: PAnsiChar): Int32; cdecl; external NGL_LIB;
