@@ -62,8 +62,30 @@ module GUI
     end
   {% end %}
 
-  {% for typ in %i(Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect) %}
+  module ShapeProperties
+    macro included
+      gui_property pen : UInt32 = 0, internal: pencolor
+      gui_property brush : UInt32 = 0xFFFFFFFF, internal: brushcolor
+      # pult: outline control
+      gui_property pen_width : Int32 = 1
+      gui_property pen_none : Bool = false
+      gui_property brush_none : Bool = false
+      gui_property angle : Float32 = 0.0_f32, internal: shape_angle
+
+      def angle=(value : Int)
+        self.angle = value.to_f32
+      end
+
+      def angle(value : Int)
+        self.angle = value.to_f32
+      end
+    end
+  end
+
+  {% for typ in %i(Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Line Bracket Arc Custom) %}
     class {{typ.id}} < Component
+      include ShapeProperties
+
       protected def default_width : Int32
         DEFAULT_SHAPE_SIZE
       end
@@ -72,18 +94,41 @@ module GUI
         DEFAULT_SHAPE_SIZE
       end
 
-      gui_property pen : UInt32 = 0, internal: pencolor
-      gui_property brush : UInt32 = 0xFFFFFFFF, internal: brushcolor
-      # pult: outline control
-      gui_property pen_width : Int32 = 1
-      gui_property pen_none : Bool = false
-      gui_property brush_none : Bool = false
       # :nodoc:
       def create_handle(parent) : IUGL::MyComponent
         IUGL.create_shape parent.not_nil!.handle, IUGL::ShapeType::{{typ.id}}
       end
     end
   {% end %}
+
+  class Custom
+    # Accepts pairs (tuples or 2-element arrays) or a flat x,y list.
+    def set_points(points : Enumerable(T)) forall T
+      flat = Array(Float32).new
+      points.each do |pt|
+        if pt.is_a?(Tuple)
+          flat << pt[0].to_f32
+          flat << pt[1].to_f32
+        elsif pt.is_a?(Array)
+          flat << pt[0].to_f32
+          flat << pt[1].to_f32
+        elsif pt.is_a?(Number)
+          flat << pt.to_f32
+        end
+      end
+      IUGL.set_shape_points(@handle, flat)
+      self
+    end
+
+    def points=(points : Enumerable(T)) forall T
+      set_points(points)
+    end
+
+    def clear_points
+      IUGL.set_shape_points(@handle, [] of Float32)
+      self
+    end
+  end
 
   class FlowWrap < Component
     # :nodoc:
@@ -92,7 +137,7 @@ module GUI
     end
   end
 
-  {% for typ in %i(Button Edit Label Panel Scroll Flow Slider ProgressBar CheckBox Memo ListBox Tree ComboBox GLPanel Pages Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Picture ImageButton ImageCheckBox) %}
+  {% for typ in %i(Button Edit Label Panel Scroll Flow Slider ProgressBar CheckBox Memo ListBox Tree ComboBox GLPanel Pages Ellipse Rect TriaUp TriaDown TriaLeft TriaRight Diamond RoundRect Line Bracket Arc Custom Picture ImageButton ImageCheckBox) %}
     class Customizable
       def {{typ.downcase.id}}(def_value, **args, &)
         {{typ.id}}.show(def_value, **args) do |x|

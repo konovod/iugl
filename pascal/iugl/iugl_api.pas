@@ -19,6 +19,10 @@ const
   NGL_SHAPE_TRIA_RIGHT = 5;
   NGL_SHAPE_DIAMOND = 6;
   NGL_SHAPE_ROUND_RECT = 7;
+  NGL_SHAPE_LINE = 8;
+  NGL_SHAPE_BRACKET = 9;
+  NGL_SHAPE_ARC = 10;
+  NGL_SHAPE_CUSTOM = 11;
 
   NGL_ALIGN_LEFT = 0;
   NGL_ALIGN_CENTER = 1;
@@ -126,6 +130,11 @@ function ngl_create_panel(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_label(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_picture(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_shape(parent: TnglNode; shape: Int32): TnglNode; cdecl; external NGL_LIB;
+procedure ngl_set_shape_angle(node: TnglNode; degrees: Single); cdecl; external NGL_LIB;
+function ngl_get_shape_angle(node: TnglNode): Single; cdecl; external NGL_LIB;
+procedure ngl_set_shape_points(node: TnglNode; points: PSingle; point_count: Int32); cdecl; external NGL_LIB;
+function ngl_get_shape_point_count(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_get_shape(node: TnglNode): Int32; cdecl; external NGL_LIB;
 function ngl_create_edit(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_button(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;
 function ngl_create_checkbox(parent: TnglNode): TnglNode; cdecl; external NGL_LIB;

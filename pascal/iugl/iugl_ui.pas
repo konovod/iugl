@@ -215,20 +215,27 @@ type
   TNgShape = class(TNgControl)
   private
     FShapeKind: string;
+    FAngle: Single;
+    FPoints: array of Single;
     FFillColor: TNgColor;
     FPenColor: TNgColor;
     FPenWidth: Integer;
     procedure SetFillColor(AValue: TNgColor);
     procedure SetPenColor(AValue: TNgColor);
     procedure SetPenWidth(AValue: Integer);
+    procedure SetAngle(AValue: Single);
+    function GetAngle: Single;
   protected
     function CreateNative(AParentHandle: TnglNode): TnglNode; override;
   public
     constructor Create(AParent: TNgControl; const AShape: string); reintroduce;
+    procedure SetPoints(const APoints: array of Single);
+    procedure ClearPoints;
     property ShapeKind: string read FShapeKind;
     property FillColor: TNgColor read FFillColor write SetFillColor;
     property PenColor: TNgColor read FPenColor write SetPenColor;
     property PenWidth: Integer read FPenWidth write SetPenWidth;
+    property Angle: Single read GetAngle write SetAngle;
   end;
 
   TNgEdit = class(TNgControl)
@@ -1418,17 +1425,34 @@ function ShapeToNative(const AShape: string): Integer;
 begin
   if AShape = 'ellipse' then Result := NGL_SHAPE_ELLIPSE
   else if AShape = 'round' then Result := NGL_SHAPE_ROUND_RECT
-  else if AShape = 'tria-up' then Result := NGL_SHAPE_TRIA_UP
-  else if AShape = 'tria-down' then Result := NGL_SHAPE_TRIA_DOWN
-  else if AShape = 'tria-left' then Result := NGL_SHAPE_TRIA_LEFT
-  else if AShape = 'tria-right' then Result := NGL_SHAPE_TRIA_RIGHT
+  else if (AShape = 'tria-up') or (AShape = 'tria-down') or
+    (AShape = 'tria-left') or (AShape = 'tria-right') then
+    Result := NGL_SHAPE_TRIA_UP
   else if AShape = 'diamond' then Result := NGL_SHAPE_DIAMOND
+  else if AShape = 'line' then Result := NGL_SHAPE_LINE
+  else if AShape = 'bracket' then Result := NGL_SHAPE_BRACKET
+  else if AShape = 'arc' then Result := NGL_SHAPE_ARC
+  else if AShape = 'custom' then Result := NGL_SHAPE_CUSTOM
   else Result := NGL_SHAPE_RECT;
+end;
+
+function NormalizeShapeAngle(AValue: Single): Single;
+begin
+  if (AValue <> AValue) or IsInfinite(AValue) then Exit(0);
+  AValue := AValue - Floor(AValue / 360.0) * 360.0;
+  if AValue < 0 then AValue := AValue + 360.0;
+  if AValue >= 360.0 then AValue := 0;
+  Result := AValue;
 end;
 
 constructor TNgShape.Create(AParent: TNgControl; const AShape: string);
 begin
   FShapeKind := AShape;
+  if AShape = 'tria-right' then FAngle := 90
+  else if AShape = 'tria-down' then FAngle := 180
+  else if AShape = 'tria-left' then FAngle := 270
+  else FAngle := 0;
+  SetLength(FPoints, 0);
   FFillColor := $4C8DFFFF;
   FPenColor := $00000000;
   FPenWidth := 0;
@@ -1439,6 +1463,8 @@ begin
     ngl_set_brushcolor(FHandle, FFillColor);
     ngl_set_pencolor(FHandle, FPenColor);
     ngl_set_pen_none(FHandle, 1);
+    if FAngle <> 0 then
+      ngl_set_shape_angle(FHandle, FAngle);
   end;
 end;
 
@@ -1469,6 +1495,47 @@ begin
     ngl_set_pen_width(FHandle, FPenWidth);
     ngl_set_pen_none(FHandle, Ord(FPenWidth <= 0));
   end;
+end;
+
+procedure TNgShape.SetAngle(AValue: Single);
+begin
+  FAngle := NormalizeShapeAngle(AValue);
+  if FHandle <> 0 then
+    ngl_set_shape_angle(FHandle, FAngle);
+end;
+
+function TNgShape.GetAngle: Single;
+begin
+  if FHandle <> 0 then
+  begin
+    FAngle := ngl_get_shape_angle(FHandle);
+    Result := FAngle;
+  end
+  else
+    Result := NormalizeShapeAngle(FAngle);
+end;
+
+procedure TNgShape.SetPoints(const APoints: array of Single);
+var
+  I: Integer;
+begin
+  SetLength(FPoints, Length(APoints));
+  for I := 0 to High(APoints) do
+    FPoints[I] := APoints[I];
+  if FHandle <> 0 then
+  begin
+    if Length(FPoints) < 2 then
+      ngl_set_shape_points(FHandle, nil, 0)
+    else
+      ngl_set_shape_points(FHandle, PSingle(@FPoints[0]), Length(FPoints) div 2);
+  end;
+end;
+
+procedure TNgShape.ClearPoints;
+begin
+  SetLength(FPoints, 0);
+  if FHandle <> 0 then
+    ngl_set_shape_points(FHandle, nil, 0);
 end;
 
 { ---------- TNgEdit ---------- }

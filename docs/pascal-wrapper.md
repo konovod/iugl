@@ -74,8 +74,13 @@ end.
   редактора), `FontColor`, `Bold`, `HAlign`/`VAlign`.
 - `TNgImage` — картинка: `LoadAsset`, `Configure` (растяжение, 9-slice,
   логический и исходный размеры). Текстуры кэшируются приложением.
-- `TNgShape` — фигура: конструктор `TNgShape.Create(Parent, 'ellipse')`,
-  `FillColor`, `PenColor`, `PenWidth`.
+- `TNgShape` — фигура: конструктор `TNgShape.Create(Parent, 'ellipse')`
+  (строки `rect`, `round`, `ellipse`, `tria-up`, `diamond`, `line`,
+  `bracket`, `arc`, `custom`; старые `tria-down/left/right` создают `tria-up`
+  с углом `180/270/90`), `FillColor`, `PenColor`, `PenWidth`, `Angle : Single`
+  (градусы, чтение возвращает нормализованное значение `[0,360)`),
+  `SetPoints(const APoints: array of Single)` (плоский `x0,y0,...` в `0..1`)
+  и `ClearPoints`. Точки сохраняются в обёртке и применяются к native-узлу.
 - `TNgEdit` — поле ввода: `Text`, `BackgroundColor`, шрифт, `Border`,
   `Password`, `OnChange`, `SetFocus`, `Focused`.
 - `TNgButton` — нативный `Button`: `Caption`, `Color`, `Border`, шрифт,

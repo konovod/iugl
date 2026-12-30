@@ -24,7 +24,11 @@ enum ngl_shape {
     NGL_SHAPE_TRIA_LEFT = 4,
     NGL_SHAPE_TRIA_RIGHT = 5,
     NGL_SHAPE_DIAMOND = 6,
-    NGL_SHAPE_ROUND_RECT = 7
+    NGL_SHAPE_ROUND_RECT = 7,
+    NGL_SHAPE_LINE = 8,
+    NGL_SHAPE_BRACKET = 9,
+    NGL_SHAPE_ARC = 10,
+    NGL_SHAPE_CUSTOM = 11
 };
 
 enum ngl_align { NGL_ALIGN_LEFT = 0, NGL_ALIGN_CENTER = 1, NGL_ALIGN_RIGHT = 2 };
@@ -165,6 +169,13 @@ NGL_API ngl_node ngl_create_panel(ngl_node parent);
 NGL_API ngl_node ngl_create_label(ngl_node parent);
 NGL_API ngl_node ngl_create_picture(ngl_node parent);
 NGL_API ngl_node ngl_create_shape(ngl_node parent, int32_t shape);
+/* Shape geometry: angle in degrees, normalized points in [0,1]^2 for custom. */
+NGL_API void ngl_set_shape_angle(ngl_node node, float degrees);
+NGL_API float ngl_get_shape_angle(ngl_node node);
+NGL_API void ngl_set_shape_points(ngl_node node, const float* points,
+                                  int32_t point_count);
+NGL_API int32_t ngl_get_shape_point_count(ngl_node node);
+NGL_API int32_t ngl_get_shape(ngl_node node);
 NGL_API ngl_node ngl_create_edit(ngl_node parent);
 NGL_API ngl_node ngl_create_button(ngl_node parent);
 NGL_API ngl_node ngl_create_checkbox(ngl_node parent);

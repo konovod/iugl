@@ -35,6 +35,10 @@ const
   NGL_SHAPE_TRIA_RIGHT = 5;
   NGL_SHAPE_DIAMOND = 6;
   NGL_SHAPE_ROUND_RECT = 7;
+  NGL_SHAPE_LINE = 8;
+  NGL_SHAPE_BRACKET = 9;
+  NGL_SHAPE_ARC = 10;
+  NGL_SHAPE_CUSTOM = 11;
 
   NGL_EVT_NONE = 0;
   NGL_EVT_CLICK = 1;
@@ -126,6 +130,11 @@ function ngl_create_panel(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_label(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_picture(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_shape(parent: TNodeHandle; shape: Int32): TNodeHandle; cdecl;
+procedure ngl_set_shape_angle(node: TNodeHandle; degrees: Single); cdecl;
+function ngl_get_shape_angle(node: TNodeHandle): Single; cdecl;
+procedure ngl_set_shape_points(node: TNodeHandle; points: PSingle; point_count: Int32); cdecl;
+function ngl_get_shape_point_count(node: TNodeHandle): Int32; cdecl;
+function ngl_get_shape(node: TNodeHandle): Int32; cdecl;
 function ngl_create_edit(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_button(parent: TNodeHandle): TNodeHandle; cdecl;
 function ngl_create_checkbox(parent: TNodeHandle): TNodeHandle; cdecl;
@@ -292,6 +301,12 @@ type
   end;
   TImageSlice = TScrollPart;
 
+  TShapePoint = record
+    X, Y: Single;
+  end;
+  TShapePointArray = array of TShapePoint;
+  TShapeTriArray = array of Integer;
+
   TNode = class
     Id: TNodeHandle;
     Kind: TNodeKind;
@@ -307,6 +322,9 @@ type
     PasswordChar, Cursor: Integer;
     EditBorder, Focused: Boolean;
     Shape: Integer;
+    ShapeAngle: Single;
+    ShapePoints: TShapePointArray;
+    ShapeTris: TShapeTriArray;
     Brush, Pen: TColor32;
     PenWidth: Integer;
     PenNone, BrushNone: Boolean;
@@ -410,6 +428,9 @@ begin
   Pen := $FF000000;
   PenWidth := 1;
   Shape := NGL_SHAPE_RECT;
+  ShapeAngle := 0;
+  SetLength(ShapePoints, 0);
+  SetLength(ShapeTris, 0);
   Stretch := True;
   ImageId := 0;
   NineOn := False;
@@ -2926,101 +2947,383 @@ begin
   end;
 end;
 
-procedure DrawShape(N: TNode; AX, AY: Integer);
-var
-  w, h, pw: Single;
-  br, pe: TColor32;
-  x1, y1, x2, y2, x3, y3, x4, y4: Single;
-  doFill, doStroke: Boolean;
+function NormalizeAngleDeg(A: Single): Single;
 begin
-  w := N.W; h := N.H;
-  br := N.Brush; pe := N.Pen;
-  doFill := (not N.BrushNone) and (AlphaOf(br) > 0);
-  doStroke := (not N.PenNone) and (N.PenWidth > 0) and (AlphaOf(pe) > 0);
-  pw := N.PenWidth;
+  if (A <> A) or IsInfinite(A) then Exit(0);
+  A := A - Floor(A / 360.0) * 360.0;
+  if A < 0 then A := A + 360.0;
+  if A >= 360.0 then A := 0;
+  Result := A;
+end;
+
+function Cross2(const A, B, C: TShapePoint): Single; inline;
+begin
+  Result := (B.X - A.X) * (C.Y - A.Y) - (B.Y - A.Y) * (C.X - A.X);
+end;
+
+function SamePoint(const A, B: TShapePoint): Boolean; inline;
+begin
+  Result := (Abs(A.X - B.X) <= 1e-7) and (Abs(A.Y - B.Y) <= 1e-7);
+end;
+
+function MinS(A, B: Single): Single; inline;
+begin
+  if A < B then Result := A else Result := B;
+end;
+
+function MaxS(A, B: Single): Single; inline;
+begin
+  if A > B then Result := A else Result := B;
+end;
+
+function OnSegment(const A, B, P: TShapePoint): Boolean;
+begin
+  Result := (P.X >= MinS(A.X, B.X) - 1e-6) and
+            (P.X <= MaxS(A.X, B.X) + 1e-6) and
+            (P.Y >= MinS(A.Y, B.Y) - 1e-6) and
+            (P.Y <= MaxS(A.Y, B.Y) + 1e-6);
+end;
+
+function SegmentsIntersect(const A, B, C, D: TShapePoint): Boolean;
+var
+  o1, o2, o3, o4: Single;
+begin
+  o1 := Cross2(A, B, C);
+  o2 := Cross2(A, B, D);
+  o3 := Cross2(C, D, A);
+  o4 := Cross2(C, D, B);
+  if (((o1 > 1e-7) and (o2 < -1e-7)) or ((o1 < -1e-7) and (o2 > 1e-7))) and
+     (((o3 > 1e-7) and (o4 < -1e-7)) or ((o3 < -1e-7) and (o4 > 1e-7))) then
+    Exit(True);
+  if (Abs(o1) <= 1e-7) and OnSegment(A, B, C) then Exit(True);
+  if (Abs(o2) <= 1e-7) and OnSegment(A, B, D) then Exit(True);
+  if (Abs(o3) <= 1e-7) and OnSegment(C, D, A) then Exit(True);
+  if (Abs(o4) <= 1e-7) and OnSegment(C, D, B) then Exit(True);
+  Result := False;
+end;
+
+function PointInTri(const P, A, B, C: TShapePoint): Boolean;
+var
+  c1, c2, c3: Single;
+begin
+  c1 := Cross2(A, B, P);
+  c2 := Cross2(B, C, P);
+  c3 := Cross2(C, A, P);
+  Result := (c1 >= -1e-7) and (c2 >= -1e-7) and (c3 >= -1e-7);
+end;
+
+procedure TriangulateShape(const Pts: TShapePointArray; out Tris: TShapeTriArray);
+var
+  rem: array of Integer;
+  n, m, i, j, k, prev, cur, nxt, tmp: Integer;
+  area: Single;
+  ok, ear: Boolean;
+begin
+  SetLength(Tris, 0);
+  n := Length(Pts);
+  if n < 3 then Exit;
+  SetLength(rem, 0);
+  for i := 0 to n - 1 do
+  begin
+    if (Length(rem) = 0) or not SamePoint(Pts[rem[High(rem)]], Pts[i]) then
+    begin
+      SetLength(rem, Length(rem) + 1);
+      rem[High(rem)] := i;
+    end;
+  end;
+  if (Length(rem) > 1) and SamePoint(Pts[rem[0]], Pts[rem[High(rem)]]) then
+    SetLength(rem, Length(rem) - 1);
+  n := Length(rem);
+  if n < 3 then Exit;
+  area := 0;
+  for i := 0 to n - 1 do
+  begin
+    k := (i + 1) mod n;
+    area := area + Pts[rem[i]].X * Pts[rem[k]].Y -
+      Pts[rem[k]].X * Pts[rem[i]].Y;
+  end;
+  if Abs(area) < 1e-9 then Exit;
+  if area < 0 then
+  begin
+    for i := 0 to (n div 2) - 1 do
+    begin
+      tmp := rem[i];
+      rem[i] := rem[n - 1 - i];
+      rem[n - 1 - i] := tmp;
+    end;
+  end;
+  for i := 0 to n - 1 do
+  begin
+    k := (i + 1) mod n;
+    for j := i + 1 to n - 1 do
+    begin
+      if (j = k) or (((j + 1) mod n) = i) then Continue;
+      if SegmentsIntersect(Pts[rem[i]], Pts[rem[k]],
+        Pts[rem[j]], Pts[rem[(j + 1) mod n]]) then Exit;
+    end;
+  end;
+  m := n;
+  while m > 3 do
+  begin
+    ear := False;
+    for i := 0 to m - 1 do
+    begin
+      prev := rem[(i + m - 1) mod m];
+      cur := rem[i];
+      nxt := rem[(i + 1) mod m];
+      if Cross2(Pts[prev], Pts[cur], Pts[nxt]) <= 1e-9 then Continue;
+      ok := True;
+      for j := 0 to m - 1 do
+      begin
+        k := rem[j];
+        if (k = prev) or (k = cur) or (k = nxt) then Continue;
+        if PointInTri(Pts[k], Pts[prev], Pts[cur], Pts[nxt]) then
+        begin
+          ok := False;
+          Break;
+        end;
+      end;
+      if ok then
+      begin
+        SetLength(Tris, Length(Tris) + 3);
+        Tris[High(Tris) - 2] := prev;
+        Tris[High(Tris) - 1] := cur;
+        Tris[High(Tris)] := nxt;
+        for j := i to m - 2 do rem[j] := rem[j + 1];
+        Dec(m);
+        SetLength(rem, m);
+        ear := True;
+        Break;
+      end;
+    end;
+    if not ear then
+    begin
+      SetLength(Tris, 0);
+      Exit;
+    end;
+  end;
+  if m = 3 then
+  begin
+    prev := rem[0];
+    cur := rem[1];
+    nxt := rem[2];
+    if Abs(Cross2(Pts[prev], Pts[cur], Pts[nxt])) > 1e-9 then
+    begin
+      SetLength(Tris, Length(Tris) + 3);
+      Tris[High(Tris) - 2] := prev;
+      Tris[High(Tris) - 1] := cur;
+      Tris[High(Tris)] := nxt;
+    end;
+  end;
+end;
+
+procedure AddContourPt(var Arr: TShapePointArray; X, Y: Single);
+begin
+  SetLength(Arr, Length(Arr) + 1);
+  Arr[High(Arr)].X := X;
+  Arr[High(Arr)].Y := Y;
+end;
+
+procedure BuildShapeContour(N: TNode; out Pts: TShapePointArray;
+  out Closed, Convex: Boolean);
+var
+  i, segs: Integer;
+  a, r, cx, cy, rx, ry: Single;
+begin
+  SetLength(Pts, 0);
+  Closed := True;
+  Convex := True;
   case N.Shape of
     NGL_SHAPE_RECT:
       begin
-        if doFill then R_Quad(AX, AY, w, h, br);
-        if doStroke then R_Frame(AX, AY, w, h, pw, pe);
+        AddContourPt(Pts, 0, 0);
+        AddContourPt(Pts, 1, 0);
+        AddContourPt(Pts, 1, 1);
+        AddContourPt(Pts, 0, 1);
+      end;
+    NGL_SHAPE_DIAMOND:
+      begin
+        AddContourPt(Pts, 0.5, 0);
+        AddContourPt(Pts, 1, 0.5);
+        AddContourPt(Pts, 0.5, 1);
+        AddContourPt(Pts, 0, 0.5);
+      end;
+    NGL_SHAPE_TRIA_UP:
+      begin
+        AddContourPt(Pts, 0.5, 0);
+        AddContourPt(Pts, 1, 1);
+        AddContourPt(Pts, 0, 1);
       end;
     NGL_SHAPE_ELLIPSE:
       begin
-        if doFill then R_Ellipse(AX + w / 2, AY + h / 2, w / 2, h / 2, br, 48);
-        if doStroke then R_EllipseRing(AX + w / 2, AY + h / 2, w / 2, h / 2, pw, pe, 48);
+        segs := 48;
+        for i := 0 to segs - 1 do
+        begin
+          a := 2 * Pi * i / segs;
+          AddContourPt(Pts, 0.5 + 0.5 * Cos(a), 0.5 + 0.5 * Sin(a));
+        end;
       end;
     NGL_SHAPE_ROUND_RECT:
       begin
-        if doFill then R_RoundRectFill(AX, AY, w, h, br);
-      end;
-    NGL_SHAPE_TRIA_UP, NGL_SHAPE_TRIA_DOWN, NGL_SHAPE_TRIA_LEFT,
-    NGL_SHAPE_TRIA_RIGHT, NGL_SHAPE_DIAMOND:
-      begin
-        x1 := AX; y1 := AY; x4 := AX + w; y4 := AY + h;
-        if N.Shape = NGL_SHAPE_TRIA_UP then
+        if (N.W <= 0) or (N.H <= 0) then Exit;
+        segs := 20;
+        if N.W >= N.H then
         begin
-          x2 := AX + w / 2; y2 := AY;
-          x3 := AX + w; y3 := AY + h;
-          if doFill then R_Triangle(x2, y2, x3, y3, x1, y4, br);
-          if doStroke then
+          r := N.H / 2;
+          cx := r / N.W;
+          cy := 0.5;
+          rx := r / N.W;
+          ry := 0.5;
+          for i := 0 to segs do
           begin
-            R_Line(x2, y2, x3, y3, pw, pe);
-            R_Line(x3, y3, x1, y4, pw, pe);
-            R_Line(x1, y4, x2, y2, pw, pe);
+            a := Pi / 2 + Pi * i / segs;
+            AddContourPt(Pts, cx + rx * Cos(a), cy + ry * Sin(a));
+          end;
+          cx := (N.W - r) / N.W;
+          for i := 0 to segs do
+          begin
+            a := 3 * Pi / 2 + Pi * i / segs;
+            AddContourPt(Pts, cx + rx * Cos(a), cy + ry * Sin(a));
           end;
         end
-        else if N.Shape = NGL_SHAPE_TRIA_DOWN then
+        else
         begin
-          x2 := AX + w / 2; y2 := AY + h;
-          if doFill then R_Triangle(AX, AY, AX + w, AY, x2, y2, br);
-          if doStroke then
+          r := N.W / 2;
+          cx := 0.5;
+          cy := r / N.H;
+          rx := 0.5;
+          ry := r / N.H;
+          for i := 0 to segs do
           begin
-            R_Line(AX, AY, AX + w, AY, pw, pe);
-            R_Line(AX + w, AY, x2, y2, pw, pe);
-            R_Line(x2, y2, AX, AY, pw, pe);
+            a := Pi + Pi * i / segs;
+            AddContourPt(Pts, cx + rx * Cos(a), cy + ry * Sin(a));
           end;
-        end
-        else if N.Shape = NGL_SHAPE_TRIA_LEFT then
-        begin
-          x2 := AX; y2 := AY + h / 2;
-          if doFill then R_Triangle(x2, y2, AX + w, AY, AX + w, AY + h, br);
-          if doStroke then
+          cy := (N.H - r) / N.H;
+          for i := 0 to segs do
           begin
-            R_Line(x2, y2, AX + w, AY, pw, pe);
-            R_Line(AX + w, AY, AX + w, AY + h, pw, pe);
-            R_Line(AX + w, AY + h, x2, y2, pw, pe);
-          end;
-        end
-        else if N.Shape = NGL_SHAPE_TRIA_RIGHT then
-        begin
-          x2 := AX + w; y2 := AY + h / 2;
-          if doFill then R_Triangle(x2, y2, AX, AY, AX, AY + h, br);
-          if doStroke then
-          begin
-            R_Line(x2, y2, AX, AY, pw, pe);
-            R_Line(AX, AY, AX, AY + h, pw, pe);
-            R_Line(AX, AY + h, x2, y2, pw, pe);
-          end;
-        end
-        else // diamond
-        begin
-          x2 := AX + w / 2; y2 := AY;
-          x3 := AX + w; y3 := AY + h / 2;
-          x4 := AX + w / 2; y4 := AY + h;
-          if doFill then
-          begin
-            R_Triangle(AX + w / 2, AY, x3, AY + h / 2, AX + w / 2, AY + h, br);
-            R_Triangle(AX + w / 2, AY, AX + w / 2, AY + h, AX, AY + h / 2, br);
-          end;
-          if doStroke then
-          begin
-            R_Line(x2, y2, x3, y3, pw, pe);
-            R_Line(x3, y3, AX + w / 2, AY + h, pw, pe);
-            R_Line(AX + w / 2, AY + h, AX, AY + h / 2, pw, pe);
-            R_Line(AX, AY + h / 2, x2, y2, pw, pe);
+            a := Pi * i / segs;
+            AddContourPt(Pts, cx + rx * Cos(a), cy + ry * Sin(a));
           end;
         end;
       end;
+    NGL_SHAPE_LINE:
+      begin
+        Closed := False;
+        Convex := False;
+        AddContourPt(Pts, 0.5, 0);
+        AddContourPt(Pts, 0.5, 1);
+      end;
+    NGL_SHAPE_BRACKET:
+      begin
+        Closed := False;
+        Convex := False;
+        AddContourPt(Pts, 0, 1);
+        AddContourPt(Pts, 0, 0);
+        AddContourPt(Pts, 1, 0);
+        AddContourPt(Pts, 1, 1);
+      end;
+    NGL_SHAPE_ARC:
+      begin
+        Closed := False;
+        Convex := False;
+        segs := 24;
+        for i := 0 to segs do
+        begin
+          a := Pi * i / segs;
+          AddContourPt(Pts, 0.5 + 0.5 * Cos(a), 0.5 - 0.5 * Sin(a));
+        end;
+      end;
+    NGL_SHAPE_CUSTOM:
+      begin
+        Convex := False;
+        if Length(N.ShapePoints) < 3 then Exit;
+        SetLength(Pts, Length(N.ShapePoints));
+        for i := 0 to High(N.ShapePoints) do
+          Pts[i] := N.ShapePoints[i];
+      end;
+  end;
+end;
+
+procedure DrawShape(N: TNode; AX, AY: Integer);
+var
+  pts, screen: TShapePointArray;
+  closed, convex, doFill, doStroke: Boolean;
+  i, j, cnt: Integer;
+  angleRad, cosA, sinA, dx, dy, w, h, pw: Single;
+  br, pe, strokeColor: TColor32;
+begin
+  w := N.W;
+  h := N.H;
+  if (w <= 0) or (h <= 0) then Exit;
+  BuildShapeContour(N, pts, closed, convex);
+  cnt := Length(pts);
+  if cnt < 2 then Exit;
+  SetLength(screen, cnt);
+  angleRad := NormalizeAngleDeg(N.ShapeAngle) * Pi / 180.0;
+  cosA := Cos(angleRad);
+  sinA := Sin(angleRad);
+  for i := 0 to cnt - 1 do
+  begin
+    dx := pts[i].X - 0.5;
+    dy := pts[i].Y - 0.5;
+    screen[i].X := AX + (0.5 + dx * cosA - dy * sinA) * w;
+    screen[i].Y := AY + (0.5 + dx * sinA + dy * cosA) * h;
+  end;
+  br := N.Brush;
+  pe := N.Pen;
+  doFill := closed and (not N.BrushNone) and (AlphaOf(br) > 0) and (cnt >= 3);
+  doStroke := (not N.PenNone) and (N.PenWidth > 0) and (AlphaOf(pe) > 0);
+  if not closed then
+  begin
+    if doStroke then
+    begin
+      strokeColor := pe;
+      pw := N.PenWidth;
+    end
+    else if AlphaOf(br) > 0 then
+    begin
+      strokeColor := br;
+      pw := N.PenWidth;
+      if pw < 1 then pw := 1;
+    end
+    else
+      Exit;
+    for i := 0 to cnt - 2 do
+      R_Line(screen[i].X, screen[i].Y, screen[i + 1].X, screen[i + 1].Y,
+        pw, strokeColor);
+    Exit;
+  end;
+  if doFill then
+  begin
+    if N.Shape = NGL_SHAPE_CUSTOM then
+    begin
+      j := Length(N.ShapeTris);
+      i := 0;
+      while i + 2 < j do
+      begin
+        R_Triangle(
+          screen[N.ShapeTris[i]].X, screen[N.ShapeTris[i]].Y,
+          screen[N.ShapeTris[i + 1]].X, screen[N.ShapeTris[i + 1]].Y,
+          screen[N.ShapeTris[i + 2]].X, screen[N.ShapeTris[i + 2]].Y, br);
+        Inc(i, 3);
+      end;
+    end
+    else
+    begin
+      for i := 1 to cnt - 2 do
+        R_Triangle(screen[0].X, screen[0].Y,
+          screen[i].X, screen[i].Y,
+          screen[i + 1].X, screen[i + 1].Y, br);
+    end;
+  end;
+  if doStroke then
+  begin
+    for i := 0 to cnt - 1 do
+    begin
+      j := (i + 1) mod cnt;
+      R_Line(screen[i].X, screen[i].Y, screen[j].X, screen[j].Y,
+        N.PenWidth, pe);
+    end;
   end;
 end;
 
@@ -4374,7 +4677,126 @@ var
 begin
   Result := NewChild(parent, nkShape);
   n := FindNode(Result);
-  if n <> nil then n.Shape := shape;
+  if n <> nil then
+  begin
+    case shape of
+      NGL_SHAPE_TRIA_DOWN:
+        begin
+          n.Shape := NGL_SHAPE_TRIA_UP;
+          n.ShapeAngle := 180;
+        end;
+      NGL_SHAPE_TRIA_LEFT:
+        begin
+          n.Shape := NGL_SHAPE_TRIA_UP;
+          n.ShapeAngle := 270;
+        end;
+      NGL_SHAPE_TRIA_RIGHT:
+        begin
+          n.Shape := NGL_SHAPE_TRIA_UP;
+          n.ShapeAngle := 90;
+        end;
+    else
+      n.Shape := shape;
+    end;
+  end;
+end;
+
+procedure ngl_set_shape_angle(node: TNodeHandle; degrees: Single); cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkShape) then Exit;
+  if (degrees <> degrees) or IsInfinite(degrees) then Exit;
+  n.ShapeAngle := NormalizeAngleDeg(degrees);
+end;
+
+function ngl_get_shape_angle(node: TNodeHandle): Single; cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkShape) then
+    Result := n.ShapeAngle
+  else
+    Result := 0;
+end;
+
+procedure ngl_set_shape_points(node: TNodeHandle; points: PSingle;
+  point_count: Int32); cdecl;
+var
+  n: TNode;
+  i: Integer;
+  v, x, y: Single;
+  tmp: TShapePointArray;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkShape) then Exit;
+  if point_count < 0 then
+  begin
+    LastError := 'shape point count must be non-negative';
+    Exit;
+  end;
+  if point_count > 1024 then
+  begin
+    LastError := 'shape point count exceeds 1024';
+    Exit;
+  end;
+  if point_count = 0 then
+  begin
+    SetLength(n.ShapePoints, 0);
+    SetLength(n.ShapeTris, 0);
+    Exit;
+  end;
+  if points = nil then
+  begin
+    LastError := 'shape points pointer is nil';
+    Exit;
+  end;
+  for i := 0 to point_count * 2 - 1 do
+  begin
+    v := points[i];
+    if (v <> v) or IsInfinite(v) then
+    begin
+      LastError := 'shape points contain non-finite value';
+      Exit;
+    end;
+  end;
+  SetLength(tmp, point_count);
+  for i := 0 to point_count - 1 do
+  begin
+    x := points[i * 2];
+    y := points[i * 2 + 1];
+    if x < 0 then x := 0 else if x > 1 then x := 1;
+    if y < 0 then y := 0 else if y > 1 then y := 1;
+    tmp[i].X := x;
+    tmp[i].Y := y;
+  end;
+  n.ShapePoints := tmp;
+  TriangulateShape(n.ShapePoints, n.ShapeTris);
+  LastError := '';
+end;
+
+function ngl_get_shape_point_count(node: TNodeHandle): Int32; cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkShape) then
+    Result := Length(n.ShapePoints)
+  else
+    Result := 0;
+end;
+
+function ngl_get_shape(node: TNodeHandle): Int32; cdecl;
+var
+  n: TNode;
+begin
+  n := FindNode(node);
+  if (n <> nil) and (n.Kind = nkShape) then
+    Result := n.Shape
+  else
+    Result := 0;
 end;
 
 function ngl_create_edit(parent: TNodeHandle): TNodeHandle; cdecl;
@@ -4677,6 +5099,8 @@ var n: TNode; begin n := FindNode(node); if n <> nil then n.PenNone := value; en
 
 procedure ngl_set_brush_none(node: TNodeHandle; value: Boolean); cdecl;
 var n: TNode; begin n := FindNode(node); if n <> nil then n.BrushNone := value; end;
+
+{ shape setters/getters live near ngl_create_shape above }
 
 procedure ngl_set_autosize(node: TNodeHandle; value: Boolean); cdecl;
 begin if value then ; end;

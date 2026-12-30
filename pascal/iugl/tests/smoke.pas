@@ -59,6 +59,7 @@ var
   Panel: TNgPanel;
   Input: TNgEdit;
   Shape: TNgShape;
+  LineShape, BracketShape, ArcShape, CustomShape: TNgShape;
   CheckBox: TNgCheckBox;
   ListBox: TNgListBox;
   Memo: TNgMemo;
@@ -212,6 +213,36 @@ begin
       Shape := TNgShape.Create(Panel, 'ellipse');
       Shape.SetBounds(40, 150, 80, 80);
       Shape.FillColor := NgColor('#4C8DFFFF');
+      Shape.Angle := 45;
+      if Abs(Shape.Angle - 45.0) > 0.001 then
+        Halt(30);
+      Shape.Angle := -90;
+      if Abs(Shape.Angle - 270.0) > 0.001 then
+        Halt(31);
+      LineShape := TNgShape.Create(Panel, 'line');
+      LineShape.SetBounds(130, 150, 50, 80);
+      LineShape.FillColor := NgColor('#F5C542FF');
+      LineShape.Angle := 90;
+      if (Abs(LineShape.Angle - 90.0) > 0.001) or
+         (ngl_get_shape(LineShape.Handle) <> NGL_SHAPE_LINE) then
+        Halt(32);
+      BracketShape := TNgShape.Create(Panel, 'bracket');
+      BracketShape.SetBounds(190, 150, 60, 80);
+      BracketShape.FillColor := NgColor('#41C7B5FF');
+      BracketShape.Angle := 15;
+      ArcShape := TNgShape.Create(Panel, 'arc');
+      ArcShape.SetBounds(260, 150, 70, 70);
+      ArcShape.FillColor := NgColor('#E06C75FF');
+      CustomShape := TNgShape.Create(Panel, 'custom');
+      CustomShape.SetBounds(350, 150, 90, 80);
+      CustomShape.FillColor := NgColor('#98C379FF');
+      CustomShape.SetPoints([0.1, 0.1, 0.9, 0.1, 0.9, 0.6, 0.5, 0.95, 0.1, 0.6]);
+      if (ngl_get_shape(CustomShape.Handle) <> NGL_SHAPE_CUSTOM) or
+         (ngl_get_shape_point_count(CustomShape.Handle) <> 5) then
+        Halt(33);
+      CustomShape.Angle := 30;
+      if Abs(CustomShape.Angle - 30.0) > 0.001 then
+        Halt(34);
       Timer := TNgTimer.Create;
       Timer.Interval := 30;
       Timer.OnTimer := @OnTick;

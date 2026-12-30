@@ -61,6 +61,10 @@ module IUGL
     TriaRight
     Diamond
     RoundRect
+    Line
+    Bracket
+    Arc
+    Custom
   end
 
   @[Flags]
@@ -370,6 +374,11 @@ lib LibIUGL
   fun create_panel = ngl_create_panel(w : MyWindow) : MyComponent
   fun create_picture = ngl_create_picture(w : MyWindow) : MyComponent
   fun create_shape = ngl_create_shape(w : MyWindow, typ : IUGL::ShapeType) : MyComponent
+  fun set_shape_angle = ngl_set_shape_angle(c : MyComponent, degrees : Float32)
+  fun get_shape_angle = ngl_get_shape_angle(c : MyComponent) : Float32
+  fun set_shape_points = ngl_set_shape_points(c : MyComponent, points : Float32*, point_count : Int32)
+  fun get_shape_point_count = ngl_get_shape_point_count(c : MyComponent) : Int32
+  fun get_shape = ngl_get_shape(c : MyComponent) : Int32
   fun create_button = ngl_create_button(w : MyWindow) : MyComponent
   fun create_checkbox = ngl_create_checkbox(w : MyWindow) : MyComponent
   fun create_listbox = ngl_create_listbox(w : MyWindow) : MyComponent
@@ -819,6 +828,31 @@ module IUGL
 
   def self.create_shape(w : MyWindow, typ : IUGL::ShapeType) : MyComponent
     LibIUGL.create_shape(w, typ)
+  end
+
+  def self.set_shape_angle(c : MyComponent, degrees : Float32)
+    LibIUGL.set_shape_angle(c, degrees)
+  end
+
+  def self.get_shape_angle(c : MyComponent) : Float32
+    LibIUGL.get_shape_angle(c)
+  end
+
+  def self.set_shape_points(c : MyComponent, points : Array(Float32))
+    count = points.size // 2
+    if count == 0
+      LibIUGL.set_shape_points(c, Pointer(Float32).null, 0)
+    else
+      LibIUGL.set_shape_points(c, points.to_unsafe, count)
+    end
+  end
+
+  def self.get_shape_point_count(c : MyComponent) : Int32
+    LibIUGL.get_shape_point_count(c)
+  end
+
+  def self.get_shape(c : MyComponent) : Int32
+    LibIUGL.get_shape(c)
   end
 
   def self.create_button(w : MyWindow) : MyComponent

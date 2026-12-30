@@ -58,8 +58,9 @@ spec/                     headless-спеки Crystal-рантайма
   центру. `Alt+F4` закрывает приложение (в windowed-режиме — `CLOSE_REQUEST`).
 - **Retained-дерево узлов**: `Panel`, `Scroll`, `Flow`, `Label`, `Button`,
   `CheckBox`, `ListBox`, `Tree`, `ComboBox`, `Slider`, `ProgressBar`, `Memo`, `Pages`,
-  `Page`, `Picture`, `Shape` (ellipse,
-  rect, round-rect, tria-up/down/left/right, diamond), `Edit`. Свойства:
+  `Page`, `Picture`, `Shape` (ellipse, rect, round-rect, tria-up, diamond,
+  line, bracket, arc, custom; угол поворота и точки кастомного контура),
+  `Edit`. Свойства:
   координаты, видимость, `enabled`, родитель, z-порядок (порядок создания),
   `clipChildren`, `clickThrough`, цвета `0xRRGGBBAA`, рамка, прозрачность,
   шрифт, выравнивание, перо/кисть, картинка, маска пароля, фокус, скины-части.

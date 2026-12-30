@@ -156,6 +156,22 @@ l, t, r, b, scale)` и читаются `ngl_get_part_image`; номера ча�
 отката — в [`controls.md`](controls.md) и `iugl.h`. Для `ImageId` годятся
 индексы `ngl_load_images`/`ngl_load_texture`, `image_id < 0` очищает часть.
 
+Фигуры: `ngl_create_shape(parent, shape)` принимает `NGL_SHAPE_*` (`ELLIPSE=0`,
+`RECT=1`, `TRIA_UP=2`, устаревшие `TRIA_DOWN/LEFT/RIGHT=3/4/5`, `DIAMOND=6`,
+`ROUND_RECT=7`) и новые `LINE=8`, `BRACKET=9`, `ARC=10`, `CUSTOM=11`. Старые
+треугольные константы канонизируются при создании в `TRIA_UP` с углом
+`180/270/90`; `ngl_get_shape(node)` возвращает канонический вид (для не-фигур
+`0`). Угол задаётся `ngl_set_shape_angle(node, degrees: float)` и читается
+`ngl_get_shape_angle(node)` (нормализация в `[0,360)`, для не-фигур `0`).
+Точки `custom` задаются `ngl_set_shape_points(node, const float* points,
+int32_t point_count)`: плоский массив `x0,y0,x1,y1,...`, координаты
+зажимаются в `0..1`, `point_count=0` очищает, `count<3` означает «не
+рисовать». `point_count>1024` и `NaN/Inf` отклоняются с сообщением в
+`ngl_last_error`, прежние точки сохраняются. `ngl_get_shape_point_count(node)`
+возвращает число точек (для не-фигур `0`). Setter-ы работают только для
+`nkShape`, для остальных узлов — no-op. Подробности геометрии и правил
+заливки/обводки — в [`controls.md`](controls.md).
+
 `Memo` использует общие `ngl_set_vert_scroll`/`ngl_set_horiz_scroll`/
 `ngl_set_autowrap`; `ngl_get_scroll_*` и `ngl_set_scroll_pos` для него читают и
 задают позицию текста. `ComboBox` хранит пункты в `ngl_set_all_lines`, выбор —

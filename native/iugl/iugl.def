@@ -7,6 +7,11 @@
 LIBRARY "IUGL.dll"
 EXPORTS
 ngl_get_part_image
+ngl_get_shape
+ngl_get_shape_point_count
+ngl_get_shape_angle
+ngl_set_shape_points
+ngl_set_shape_angle
 ngl_tree_get_expanded
 ngl_tree_set_expanded
 ngl_tree_set_node_text
