@@ -2,17 +2,17 @@ program smoke_linux;
 {$mode objfpc}{$H+}
 {$codepage utf8}
 
-{ Интеграционная проверка Linux-бэкенда: ввод текста в Edit, стрелки,
-  Backspace/Delete, колесо мыши, resize и close request в windowed-режиме.
-  Управляется внешним скриптом через xdotool под Xvfb. }
+{ Интеграционная проверка Linux-бэкенда: Edit (API, ввод, выделение мышью,
+  клавиатурные комбинации), колесо мыши, resize и close request в
+  windowed-режиме. Управляется внешним скриптом через xdotool под Xvfb. }
 
 uses
   SysUtils, iugl_api;
 
 const
-  EVT_NONE = 0;
   EVT_RESIZE = 8;
   EVT_CLOSE_REQUEST = 9;
+  LONG_TEXT = 'abcdefghij0123456789';
 
 var
   Window, Scroll, Edit, Info: TnglNode;
@@ -23,6 +23,7 @@ var
   Started: QWord;
   TextNow: AnsiString;
   FailCode: Integer;
+  QPos: Integer;
 
 function NativeText(N: TnglNode): AnsiString;
 var
@@ -33,6 +34,88 @@ begin
     Result := ''
   else
     Result := AnsiString(p);
+end;
+
+procedure Fail(ACode: Integer; const AMsg: string);
+begin
+  WriteLn(ErrOutput, AMsg);
+  ngl_quit;
+  Halt(ACode);
+end;
+
+procedure CheckApi;
+var
+  Clip: AnsiString;
+begin
+  if ngl_edit_get_cursor(Window) <> -1 then
+    Fail(20, 'non-edit cursor getter must be -1');
+  if (ngl_edit_get_sel_start(Window) <> -1) or
+     (ngl_edit_get_sel_end(Window) <> -1) then
+    Fail(21, 'non-edit selection getters must be -1');
+  ngl_edit_set_cursor(Window, 1);
+  ngl_edit_set_selection(Window, 0, 1);
+  ngl_edit_select_all(Window);
+  if (ngl_edit_copy(Window) <> 0) or (ngl_edit_cut(Window) <> 0) or
+     (ngl_edit_paste(Window) <> 0) then
+    Fail(22, 'non-edit clipboard actions must be 0');
+
+  ngl_set_text(Edit, 'abc');
+  ngl_edit_set_cursor(Edit, 1);
+  if ngl_edit_get_cursor(Edit) <> 1 then
+    Fail(23, 'edit cursor set/get failed');
+  ngl_edit_set_cursor(Edit, -5);
+  if ngl_edit_get_cursor(Edit) <> 0 then
+    Fail(24, 'edit cursor negative clamp failed');
+  ngl_edit_set_cursor(Edit, 99);
+  if ngl_edit_get_cursor(Edit) <> 3 then
+    Fail(25, 'edit cursor end clamp failed');
+  ngl_edit_set_selection(Edit, 2, 0);
+  if (ngl_edit_get_sel_start(Edit) <> 0) or
+     (ngl_edit_get_sel_end(Edit) <> 2) or
+     (ngl_edit_get_cursor(Edit) <> 2) then
+    Fail(26, 'edit selection normalization failed');
+  ngl_edit_set_selection(Edit, 1, 1);
+  if (ngl_edit_get_sel_start(Edit) <> -1) or
+     (ngl_edit_get_sel_end(Edit) <> -1) or
+     (ngl_edit_get_cursor(Edit) <> 1) then
+    Fail(27, 'edit selection collapse failed');
+  ngl_edit_select_all(Edit);
+  if (ngl_edit_get_sel_start(Edit) <> 0) or
+     (ngl_edit_get_sel_end(Edit) <> 3) or
+     (ngl_edit_get_cursor(Edit) <> 3) then
+    Fail(28, 'edit select_all failed');
+
+  if ngl_clipboard_set_text('clip') <> 1 then
+    Fail(29, 'clipboard set failed');
+  Clip := AnsiString(ngl_clipboard_get_text);
+  if Clip <> 'clip' then
+    Fail(30, 'clipboard round-trip failed: got "' + Clip + '"');
+
+  ngl_edit_set_selection(Edit, 0, 2);
+  if ngl_edit_copy(Edit) <> 1 then
+    Fail(31, 'edit copy failed');
+  Clip := AnsiString(ngl_clipboard_get_text);
+  if Clip <> 'ab' then
+    Fail(32, 'edit copy clipboard mismatch: got "' + Clip + '"');
+  ngl_edit_set_cursor(Edit, 3);
+  if ngl_edit_paste(Edit) <> 1 then
+    Fail(33, 'edit paste failed');
+  if NativeText(Edit) <> 'abcab' then
+    Fail(34, 'edit paste text mismatch');
+  if ngl_edit_get_cursor(Edit) <> 5 then
+    Fail(35, 'edit paste cursor mismatch');
+  ngl_edit_select_all(Edit);
+  if ngl_edit_cut(Edit) <> 1 then
+    Fail(36, 'edit cut failed');
+  if NativeText(Edit) <> '' then
+    Fail(37, 'edit cut text mismatch');
+  if ngl_edit_get_cursor(Edit) <> 0 then
+    Fail(38, 'edit cut cursor mismatch');
+
+  ngl_set_text(Edit, '');
+  ngl_set_focus(Edit);
+  if ngl_edit_get_cursor(Edit) <> 0 then
+    Fail(39, 'edit reset/focus failed');
 end;
 
 begin
@@ -55,8 +138,7 @@ begin
   ngl_set_h(Edit, 32);
   ngl_set_font_height(Edit, 18);
   ngl_set_edit_border(Edit, 1);
-  ngl_set_text(Edit, '');
-  ngl_set_focus(Edit);
+  CheckApi;
 
   Info := ngl_create_label(Window);
   ngl_set_x(Info, 340);
@@ -98,25 +180,43 @@ begin
 
   TextNow := NativeText(Edit);
   FailCode := 0;
-  if TextNow <> 'xac' then
+  if Length(TextNow) <> Length(LONG_TEXT) + 1 then
   begin
-    WriteLn(ErrOutput, 'edit text mismatch: got "', TextNow, '", expected "xac"');
+    WriteLn(ErrOutput, 'edit text length mismatch: got "', TextNow, '"');
     FailCode := 10;
+  end
+  else
+  begin
+    QPos := Pos('Q', TextNow);
+    if (QPos < 2) or (QPos > Length(LONG_TEXT)) or
+       (Copy(TextNow, 1, QPos - 1) + Copy(TextNow, QPos + 1, MaxInt) <> LONG_TEXT) then
+    begin
+      WriteLn(ErrOutput, 'edit click/paste text mismatch: got "', TextNow, '"');
+      FailCode := 11;
+    end;
+  end;
+  if (ngl_edit_get_sel_start(Edit) <> 0) or
+     (ngl_edit_get_sel_end(Edit) <> Length(TextNow)) or
+     (ngl_edit_get_cursor(Edit) <> Length(TextNow)) then
+  begin
+    WriteLn(ErrOutput, 'edit drag selection mismatch: ', ngl_edit_get_sel_start(Edit), '..',
+      ngl_edit_get_sel_end(Edit), ' cursor=', ngl_edit_get_cursor(Edit));
+    if FailCode = 0 then FailCode := 12;
   end;
   if ngl_get_scroll_y(Scroll) <= 0 then
   begin
     WriteLn(ErrOutput, 'scroll did not move: ', ngl_get_scroll_y(Scroll));
-    FailCode := 11;
+    if FailCode = 0 then FailCode := 13;
   end;
   if (not ResizeSeen) or (ResizeW <> 800) or (ResizeH <> 600) then
   begin
     WriteLn(ErrOutput, 'resize not seen: ', ResizeSeen, ' ', ResizeW, 'x', ResizeH);
-    FailCode := 12;
+    if FailCode = 0 then FailCode := 14;
   end;
   if not CloseSeen then
   begin
     WriteLn(ErrOutput, 'close request not seen');
-    FailCode := 13;
+    if FailCode = 0 then FailCode := 15;
   end;
   ngl_quit;
   if FailCode = 0 then

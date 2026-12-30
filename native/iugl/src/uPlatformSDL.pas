@@ -39,6 +39,8 @@ function PollEvent(out E: TInputEvent): Boolean;
 procedure PlatformSwap;
 procedure PlatformRequestQuit;
 procedure PlatformSetHandCursor(Value: Boolean);
+function ClipboardGetText: string;
+function ClipboardSetText(const S: string): Boolean;
 procedure LogLn(const S: string);
 
 implementation
@@ -116,6 +118,31 @@ end;
 procedure LogLn(const S: string);
 begin
   if S = '' then ;
+end;
+
+function ClipboardGetText: string;
+var
+  p: PAnsiChar;
+begin
+  Result := '';
+  p := SDL_GetClipboardText;
+  if p = nil then
+    Exit;
+  try
+    Result := string(AnsiString(p));
+  finally
+    SDL_free(p);
+  end;
+end;
+
+function ClipboardSetText(const S: string): Boolean;
+var
+  U: AnsiString;
+begin
+  U := AnsiString(S);
+  if Length(U) = 0 then
+    U := #0;
+  Result := SDL_SetClipboardText(PAnsiChar(U)) = 0;
 end;
 
 procedure PlatformSetHandCursor(Value: Boolean);
@@ -380,6 +407,9 @@ begin
 
     SDL_TEXTINPUT:
       begin
+        shift := ModsToShift(SDL_GetModState);
+        if (shift and 6) <> 0 then
+          Exit;
         ti := PSDL_TextInputEvent(@Ev);
         n := 0;
         while (n < 31) and (ti^.text[n] <> #0) do Inc(n);

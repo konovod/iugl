@@ -396,6 +396,58 @@ module GUI
     def current_text : String
       String.new(IUGL.get_text(@handle))
     end
+
+    # Retained caret/selection state; intentionally not gui_property so
+    # declarative reconciliation never resets it.
+    def cursor : Int32
+      (h = handle) == 0 ? 0 : IUGL.edit_get_cursor(h)
+    end
+
+    def cursor=(pos : Int32)
+      (h = handle)
+      return if h == 0
+      IUGL.edit_set_cursor(h, pos)
+    end
+
+    def selection_start : Int32
+      (h = handle) == 0 ? -1 : IUGL.edit_get_sel_start(h)
+    end
+
+    def selection_end : Int32
+      (h = handle) == 0 ? -1 : IUGL.edit_get_sel_end(h)
+    end
+
+    def select(start_pos : Int32, end_pos : Int32)
+      (h = handle)
+      return if h == 0
+      IUGL.edit_set_selection(h, start_pos, end_pos)
+    end
+
+    def select_all
+      (h = handle)
+      IUGL.edit_select_all(h) if h != 0
+    end
+
+    def copy : Bool
+      (h = handle) == 0 ? false : IUGL.edit_copy(h)
+    end
+
+    def cut : Bool
+      (h = handle) == 0 ? false : IUGL.edit_cut(h)
+    end
+
+    def paste : Bool
+      (h = handle) == 0 ? false : IUGL.edit_paste(h)
+    end
+
+    def selected_text : String
+      start_pos = selection_start
+      end_pos = selection_end
+      return "" if start_pos < 0 || end_pos <= start_pos
+      chars = current_text.chars
+      return "" if start_pos >= chars.size
+      chars[start_pos...Math.min(end_pos, chars.size)].join
+    end
   end
 
   class Memo

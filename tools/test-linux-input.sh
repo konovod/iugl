@@ -64,6 +64,68 @@ sleep 0.1
 xdotool key Delete
 sleep 0.1
 xdotool type --delay 80 "c"
+sleep 0.15
+
+# Ctrl+A/C, End, Ctrl+V -> "xacxac"; Ctrl+A/Ctrl+X clears, Ctrl+V restores.
+xdotool key ctrl+a
+sleep 0.1
+xdotool key ctrl+c
+sleep 0.1
+xdotool key End
+sleep 0.1
+xdotool key ctrl+v
+sleep 0.15
+xdotool key ctrl+a
+sleep 0.1
+xdotool key ctrl+x
+sleep 0.15
+xdotool key ctrl+v
+sleep 0.15
+
+# Keyboard selection replaces selected text:
+# Home, Shift+End, "1"; Shift+Home, "2"; Shift+Left, "3";
+# End, Home, Shift+Right, "5" -> final text "5".
+xdotool key Home
+sleep 0.1
+xdotool key shift+End
+sleep 0.1
+xdotool type --delay 80 "1"
+sleep 0.1
+xdotool key shift+Home
+sleep 0.1
+xdotool type --delay 80 "2"
+sleep 0.1
+xdotool key shift+Left
+sleep 0.1
+xdotool type --delay 80 "3"
+sleep 0.1
+xdotool key End
+sleep 0.1
+xdotool key Home
+sleep 0.1
+xdotool key shift+Right
+sleep 0.1
+xdotool type --delay 80 "5"
+sleep 0.15
+
+# Replace with a long known text, click in the middle and insert "Q".
+xdotool key ctrl+a
+sleep 0.1
+xdotool type --delay 60 "abcdefghij0123456789"
+sleep 0.2
+xdotool mousemove --window "$wid" 100 36 click 1
+sleep 0.15
+xdotool type --delay 80 "Q"
+sleep 0.15
+
+# Drag from before the text to beyond the right edge: selects the whole line.
+xdotool mousemove --window "$wid" 21 36
+sleep 0.05
+xdotool mousedown 1
+sleep 0.05
+xdotool mousemove --window "$wid" 620 36
+sleep 0.1
+xdotool mouseup 1
 sleep 0.2
 
 # Wheel down over the scrollable panel.

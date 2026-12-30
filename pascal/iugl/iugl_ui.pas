@@ -255,6 +255,12 @@ type
     procedure SetBorder(AValue: Boolean);
     procedure SetPassword(AValue: Boolean);
     procedure SetOnChange(AValue: TNgNotifyEvent);
+    function GetCursorPos: Integer;
+    procedure SetCursorPos(AValue: Integer);
+    function GetSelStart: Integer;
+    function GetSelEnd: Integer;
+    function GetSelLength: Integer;
+    function GetSelectedText: string;
   protected
     function CreateNative(AParentHandle: TnglNode): TnglNode; override;
   public
@@ -262,6 +268,11 @@ type
     procedure SetFocus;
     function Focused: Boolean;
     procedure DoChange; override;
+    procedure SetSelection(AStart, AEnd: Integer);
+    procedure SelectAll;
+    function CopyToClipboard: Boolean;
+    function CutToClipboard: Boolean;
+    function PasteFromClipboard: Boolean;
     property Text: string read GetText write SetText;
     property BackgroundColor: TNgColor write SetBackgroundColor;
     property FontName: string read FFontName write SetFontName;
@@ -270,6 +281,11 @@ type
     property Border: Boolean read FBorder write SetBorder;
     property Password: Boolean read FPassword write SetPassword;
     property OnChange: TNgNotifyEvent read FOnChange write SetOnChange;
+    property CursorPos: Integer read GetCursorPos write SetCursorPos;
+    property SelStart: Integer read GetSelStart;
+    property SelEnd: Integer read GetSelEnd;
+    property SelLength: Integer read GetSelLength;
+    property SelectedText: string read GetSelectedText;
   end;
 
   TNgCheckBox = class(TNgControl)
@@ -751,6 +767,35 @@ begin
     Exit;
   U := UTF8Encode(AValue);
   ngl_set_font_name(AHandle, PAnsiChar(U));
+end;
+
+function Utf8SliceByChars(const S: string; StartIdx, EndIdx: Integer): string;
+var
+  I, Count, StartByte, EndByte: Integer;
+begin
+  Result := '';
+  if (StartIdx < 0) or (EndIdx <= StartIdx) then
+    Exit;
+  Count := 0;
+  StartByte := -1;
+  EndByte := Length(S);
+  for I := 1 to Length(S) do
+    if (Ord(S[I]) and $C0) <> $80 then
+    begin
+      if Count = StartIdx then
+        StartByte := I - 1;
+      if Count = EndIdx then
+      begin
+        EndByte := I - 1;
+        Break;
+      end;
+      Inc(Count);
+    end;
+  if StartByte < 0 then
+    Exit;
+  if EndByte <= StartByte then
+    Exit;
+  Result := Copy(S, StartByte + 1, EndByte - StartByte);
 end;
 
 { ---------- TNgControl ---------- }
@@ -1641,6 +1686,91 @@ end;
 function TNgEdit.Focused: Boolean;
 begin
   Result := (FHandle <> 0) and (ngl_get_focus = FHandle);
+end;
+
+function TNgEdit.GetCursorPos: Integer;
+begin
+  if FHandle = 0 then
+    Result := -1
+  else
+    Result := ngl_edit_get_cursor(FHandle);
+end;
+
+procedure TNgEdit.SetCursorPos(AValue: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_edit_set_cursor(FHandle, AValue);
+end;
+
+function TNgEdit.GetSelStart: Integer;
+begin
+  if FHandle = 0 then
+    Result := -1
+  else
+    Result := ngl_edit_get_sel_start(FHandle);
+end;
+
+function TNgEdit.GetSelEnd: Integer;
+begin
+  if FHandle = 0 then
+    Result := -1
+  else
+    Result := ngl_edit_get_sel_end(FHandle);
+end;
+
+function TNgEdit.GetSelLength: Integer;
+var
+  AStart, AEnd: Integer;
+begin
+  AStart := GetSelStart;
+  AEnd := GetSelEnd;
+  if (AStart >= 0) and (AEnd >= AStart) then
+    Result := AEnd - AStart
+  else
+    Result := 0;
+end;
+
+function TNgEdit.GetSelectedText: string;
+var
+  AStart, AEnd: Integer;
+  S: string;
+begin
+  Result := '';
+  if FHandle = 0 then
+    Exit;
+  AStart := GetSelStart;
+  AEnd := GetSelEnd;
+  if (AStart < 0) or (AEnd <= AStart) then
+    Exit;
+  S := GetText;
+  Result := Utf8SliceByChars(S, AStart, AEnd);
+end;
+
+procedure TNgEdit.SetSelection(AStart, AEnd: Integer);
+begin
+  if FHandle <> 0 then
+    ngl_edit_set_selection(FHandle, AStart, AEnd);
+end;
+
+procedure TNgEdit.SelectAll;
+begin
+  if FHandle <> 0 then
+    ngl_edit_select_all(FHandle);
+end;
+
+function TNgEdit.CopyToClipboard: Boolean;
+begin
+  Result := (FHandle <> 0) and (ngl_edit_copy(FHandle) <> 0);
+end;
+
+function TNgEdit.CutToClipboard: Boolean;
+begin
+  Result := (FHandle <> 0) and (ngl_edit_cut(FHandle) <> 0);
+end;
+
+function TNgEdit.PasteFromClipboard: Boolean;
+begin
+  Result := (FHandle <> 0) and (ngl_edit_paste(FHandle) <> 0);
 end;
 
 { ---------- TNgCheckBox ---------- }

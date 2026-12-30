@@ -329,6 +329,17 @@ lib LibIUGL
   fun set_click_through = ngl_set_click_through(c : MyComponent, value : Bool)
   fun set_clip_children = ngl_set_clip_children(c : MyComponent, value : Bool)
   fun set_focus = ngl_set_focus(c : MyComponent)
+  fun edit_get_cursor = ngl_edit_get_cursor(c : MyComponent) : Int32
+  fun edit_set_cursor = ngl_edit_set_cursor(c : MyComponent, pos : Int32)
+  fun edit_get_sel_start = ngl_edit_get_sel_start(c : MyComponent) : Int32
+  fun edit_get_sel_end = ngl_edit_get_sel_end(c : MyComponent) : Int32
+  fun edit_set_selection = ngl_edit_set_selection(c : MyComponent, start_pos : Int32, end_pos : Int32)
+  fun edit_select_all = ngl_edit_select_all(c : MyComponent)
+  fun edit_copy = ngl_edit_copy(c : MyComponent) : Int32
+  fun edit_cut = ngl_edit_cut(c : MyComponent) : Int32
+  fun edit_paste = ngl_edit_paste(c : MyComponent) : Int32
+  fun clipboard_set_text = ngl_clipboard_set_text(text : UInt8*) : Int32
+  fun clipboard_get_text = ngl_clipboard_get_text : UInt8*
   fun measure_text = ngl_measure_text(name : UInt8*, height : Int32, bold : Bool, text : UInt8*) : Int32
   fun set_font_mode = ngl_set_font_mode(mode : Int32)
   fun set_caret_enabled = ngl_set_caret_enabled(value : Bool)
@@ -692,6 +703,51 @@ module IUGL
 
   def self.set_focus(c : MyComponent)
     LibIUGL.set_focus(c)
+  end
+
+  def self.edit_get_cursor(c : MyComponent) : Int32
+    LibIUGL.edit_get_cursor(c)
+  end
+
+  def self.edit_set_cursor(c : MyComponent, pos : Int32)
+    LibIUGL.edit_set_cursor(c, pos)
+  end
+
+  def self.edit_get_sel_start(c : MyComponent) : Int32
+    LibIUGL.edit_get_sel_start(c)
+  end
+
+  def self.edit_get_sel_end(c : MyComponent) : Int32
+    LibIUGL.edit_get_sel_end(c)
+  end
+
+  def self.edit_set_selection(c : MyComponent, start_pos : Int32, end_pos : Int32)
+    LibIUGL.edit_set_selection(c, start_pos, end_pos)
+  end
+
+  def self.edit_select_all(c : MyComponent)
+    LibIUGL.edit_select_all(c)
+  end
+
+  def self.edit_copy(c : MyComponent) : Bool
+    LibIUGL.edit_copy(c) != 0
+  end
+
+  def self.edit_cut(c : MyComponent) : Bool
+    LibIUGL.edit_cut(c) != 0
+  end
+
+  def self.edit_paste(c : MyComponent) : Bool
+    LibIUGL.edit_paste(c) != 0
+  end
+
+  def self.clipboard_set_text(text : String | UInt8*) : Bool
+    LibIUGL.clipboard_set_text((text.is_a?(String) ? text.to_unsafe : text)) != 0
+  end
+
+  def self.clipboard_get_text : String
+    ptr = LibIUGL.clipboard_get_text
+    ptr.null? ? "" : String.new(ptr)
   end
 
   def self.measure_text(name : String | UInt8*, height : Int32, bold : Bool, text : String | UInt8*) : Int32

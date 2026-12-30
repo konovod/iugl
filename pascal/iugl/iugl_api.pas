@@ -200,6 +200,17 @@ procedure ngl_set_double_buffered(node: TnglNode; value: Int32); cdecl; external
 procedure ngl_set_click_through(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_clip_children(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_focus(node: TnglNode); cdecl; external NGL_LIB;
+function ngl_edit_get_cursor(node: TnglNode): Int32; cdecl; external NGL_LIB;
+procedure ngl_edit_set_cursor(node: TnglNode; pos: Int32); cdecl; external NGL_LIB;
+function ngl_edit_get_sel_start(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_edit_get_sel_end(node: TnglNode): Int32; cdecl; external NGL_LIB;
+procedure ngl_edit_set_selection(node: TnglNode; start_pos, end_pos: Int32); cdecl; external NGL_LIB;
+procedure ngl_edit_select_all(node: TnglNode); cdecl; external NGL_LIB;
+function ngl_edit_copy(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_edit_cut(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_edit_paste(node: TnglNode): Int32; cdecl; external NGL_LIB;
+function ngl_clipboard_set_text(text: PAnsiChar): Int32; cdecl; external NGL_LIB;
+function ngl_clipboard_get_text: PAnsiChar; cdecl; external NGL_LIB;
 procedure ngl_set_image(node: TnglNode; image_id: LongWord); cdecl; external NGL_LIB;
 procedure ngl_set_margin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;
 procedure ngl_set_childmargin(node: TnglNode; value: Int32); cdecl; external NGL_LIB;

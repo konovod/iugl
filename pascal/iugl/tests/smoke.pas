@@ -105,6 +105,47 @@ begin
       Input.Text := 'abc';
       if Input.Text <> 'abc' then
         Halt(2);
+      Input.CursorPos := 3;
+      if Input.CursorPos <> 3 then
+        Halt(40);
+      Input.SetSelection(1, 2);
+      if (Input.SelStart <> 1) or (Input.SelEnd <> 2) or
+         (Input.SelLength <> 1) or (Input.SelectedText <> 'b') then
+        Halt(41);
+      Input.SetSelection(2, 0);
+      if (Input.SelStart <> 0) or (Input.SelEnd <> 2) or
+         (Input.SelLength <> 2) or (Input.SelectedText <> 'ab') then
+        Halt(42);
+      Input.SetSelection(1, 1);
+      if (Input.SelStart <> -1) or (Input.SelLength <> 0) then
+        Halt(43);
+      Input.SelectAll;
+      if (Input.SelStart <> 0) or (Input.SelEnd <> 3) or
+         (Input.SelLength <> 3) or (Input.SelectedText <> 'abc') then
+        Halt(44);
+      Input.Text := 'abc';
+      if (Input.SelStart <> -1) or (Input.CursorPos <> 3) then
+        Halt(45);
+      Input.SelectAll;
+      if Input.CopyToClipboard then
+      begin
+        Input.SetSelection(0, 0);
+        if not Input.PasteFromClipboard then
+          Halt(46);
+        if Input.Text <> 'abcabc' then
+          Halt(47);
+        if Input.CursorPos <> 3 then
+          Halt(48);
+        Input.SetSelection(0, 3);
+        if not Input.CutToClipboard then
+          Halt(49);
+        if Input.Text <> 'abc' then
+          Halt(50);
+        if (Input.SelStart <> -1) or (Input.CursorPos <> 0) then
+          Halt(51);
+      end;
+      Input.Text := 'abc';
+      Input.SetSelection(0, 2);
       Button := TNgButton.Create(Panel);
       Button.SetBounds(360, 80, 160, 40);
       Button.Caption := 'OK';

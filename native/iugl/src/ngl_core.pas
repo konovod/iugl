@@ -192,6 +192,17 @@ procedure ngl_set_double_buffered(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_click_through(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_clip_children(node: TNodeHandle; value: Boolean); cdecl;
 procedure ngl_set_focus(node: TNodeHandle); cdecl;
+function ngl_edit_get_cursor(node: TNodeHandle): Int32; cdecl;
+procedure ngl_edit_set_cursor(node: TNodeHandle; pos: Int32); cdecl;
+function ngl_edit_get_sel_start(node: TNodeHandle): Int32; cdecl;
+function ngl_edit_get_sel_end(node: TNodeHandle): Int32; cdecl;
+procedure ngl_edit_set_selection(node: TNodeHandle; start_pos, end_pos: Int32); cdecl;
+procedure ngl_edit_select_all(node: TNodeHandle); cdecl;
+function ngl_edit_copy(node: TNodeHandle): Int32; cdecl;
+function ngl_edit_cut(node: TNodeHandle): Int32; cdecl;
+function ngl_edit_paste(node: TNodeHandle): Int32; cdecl;
+function ngl_clipboard_set_text(text: PAnsiChar): Int32; cdecl;
+function ngl_clipboard_get_text: PAnsiChar; cdecl;
 procedure ngl_set_image(node: TNodeHandle; image_id: LongWord); cdecl;
 procedure ngl_set_margin(node: TNodeHandle; value: Int32); cdecl;
 procedure ngl_set_childmargin(node: TNodeHandle; value: Int32); cdecl;
@@ -319,7 +330,7 @@ type
     Text, FontName, TextCache: string;
     FontColor: TColor32;
     FontHeight, FontStyle, Align, Valign, LayoutAlign: Integer;
-    PasswordChar, Cursor: Integer;
+    PasswordChar, Cursor, SelAnchor: Integer;
     EditBorder, Focused: Boolean;
     Shape: Integer;
     ShapeAngle: Single;
@@ -372,6 +383,7 @@ var
   Nodes: array of TNode;
   WindowNode, RootNode: TNode;
   PressedNode, HoveredNode, FocusEdit: TNode;
+  EditDragNode: TNode;
   ScrollDragNode, SliderDragNode: TNode;
   HoveredListNode: TNode;
   HoveredListRow: Integer = -1;
@@ -400,6 +412,8 @@ var
   PaintCount: Int32 = 0;
   VersionStr: AnsiString = 'iugl 0.1 (OpenGL 3.3, Free Pascal)';
   LastError: AnsiString = '';
+  HeadlessClipboard: string = '';
+  ClipboardCache: AnsiString = '';
   StartW, StartH: Integer;
   StartWindowed: Boolean = False;
   RenderRequested: Boolean = True;
@@ -423,6 +437,8 @@ begin
   Valign := 0;
   LayoutAlign := 0;
   PasswordChar := 0;
+  Cursor := 0;
+  SelAnchor := -1;
   EditBorder := False;
   Brush := $FFFFFFFF;
   Pen := $FF000000;
@@ -681,6 +697,8 @@ procedure LayoutMemo(N: TNode); forward;
 procedure LayoutPages(N: TNode); forward;
 procedure CloseCombo; forward;
 function PageIsActive(N: TNode): Boolean; forward;
+function Utf8ClampByte(const S: string; Pos: Integer): Integer; forward;
+function MapScreenRect(AX, AY, AW, AH: Integer): TRectI; forward;
 
 procedure LayoutAlignChildren(N: TNode);
 var
@@ -869,8 +887,13 @@ procedure SetFocusNode(E: TNode);
 begin
   if FocusEdit = E then
     Exit;
+  EditDragNode := nil;
   if FocusEdit <> nil then
+  begin
     FocusEdit.Focused := False;
+    if FocusEdit.Kind = nkEdit then
+      FocusEdit.SelAnchor := -1;
+  end;
   FocusEdit := E;
   CaretEpoch := GetTickCount64;
   if E <> nil then
@@ -878,6 +901,8 @@ begin
     E.Focused := True;
     if E.Cursor < 0 then E.Cursor := 0;
     if E.Cursor > Length(E.Text) then E.Cursor := Length(E.Text);
+    if E.Kind = nkEdit then
+      E.Cursor := Utf8ClampByte(E.Text, E.Cursor);
   end;
 end;
 
@@ -919,6 +944,7 @@ begin
     HoveredTreeId := -1;
   end;
   if (MemoDragNode <> nil) and IsInside(MemoDragNode, N) then MemoDragNode := nil;
+  if (EditDragNode <> nil) and IsInside(EditDragNode, N) then EditDragNode := nil;
   if (OpenCombo <> nil) and IsInside(OpenCombo, N) then CloseCombo;
   for i := 0 to N.Children.Count - 1 do
   begin
@@ -1671,6 +1697,57 @@ begin
     if (Ord(S[i]) and $C0) <> $80 then Inc(Result);
 end;
 
+function Utf8ClampByte(const S: string; Pos: Integer): Integer;
+begin
+  if Pos < 0 then Pos := 0;
+  if Pos > Length(S) then Pos := Length(S);
+  while (Pos > 0) and (Pos < Length(S)) and
+        ((Ord(S[Pos + 1]) and $C0) = $80) do
+    Dec(Pos);
+  Result := Pos;
+end;
+
+function Utf8IndexToByte(const S: string; Index: Integer): Integer;
+var
+  i, count: Integer;
+begin
+  if Index <= 0 then
+    Exit(0);
+  count := 0;
+  Result := Length(S);
+  for i := 1 to Length(S) do
+    if (Ord(S[i]) and $C0) <> $80 then
+    begin
+      if count = Index then
+        Exit(i - 1);
+      Inc(count);
+    end;
+end;
+
+function Utf8ByteToIndex(const S: string; BytePos: Integer): Integer;
+var
+  i, p: Integer;
+begin
+  p := Utf8ClampByte(S, BytePos);
+  Result := 0;
+  for i := 1 to p do
+    if (Ord(S[i]) and $C0) <> $80 then Inc(Result);
+end;
+
+function Utf8TruncateBytes(const S: string; MaxBytes: Integer): string;
+var
+  n: Integer;
+begin
+  if MaxBytes <= 0 then
+    Exit('');
+  if Length(S) <= MaxBytes then
+    Exit(S);
+  n := MaxBytes;
+  while (n > 0) and ((Ord(S[n + 1]) and $C0) = $80) do
+    Dec(n);
+  Result := Copy(S, 1, n);
+end;
+
 function ControlFontIndex(N: TNode): Integer; inline;
 begin
   if HeadlessMode or (not ContextReady) then
@@ -1985,25 +2062,321 @@ begin
     QueueEvent(NGL_EVT_CHANGE, E, 0, 0, 0, 0, 0, 0, 0, E.Text);
 end;
 
+function EditDisplayText(E: TNode): string;
+begin
+  if E.PasswordChar <> 0 then
+    Result := MakeBullets(Utf8Count(E.Text))
+  else
+    Result := E.Text;
+end;
+
+function EditPrefixText(E: TNode; BytePos: Integer): string;
+var
+  p: Integer;
+begin
+  p := Utf8ClampByte(E.Text, BytePos);
+  if E.PasswordChar <> 0 then
+    Result := MakeBullets(Utf8Count(Copy(E.Text, 1, p)))
+  else
+    Result := Copy(E.Text, 1, p);
+end;
+
+function EditFontIndex(E: TNode): Integer; inline;
+begin
+  Result := ControlFontIndex(E);
+end;
+
+function EditMeasure(E: TNode; Idx: Integer; const S: string): Single;
+begin
+  Result := MeasureControlText(E, Idx, S);
+end;
+
+function EditStartX(E: TNode; Idx, AX: Integer): Integer;
+var
+  tw: Integer;
+begin
+  tw := Round(EditMeasure(E, Idx, EditDisplayText(E)));
+  case E.Align of
+    1: Result := AX + (E.W - tw) div 2;
+    2: Result := AX + E.W - 4 - tw;
+  else
+    Result := AX + 4;
+  end;
+end;
+
+function EditPrefixX(E: TNode; Idx, AX, BytePos: Integer): Integer;
+begin
+  Result := EditStartX(E, Idx, AX) +
+    Round(EditMeasure(E, Idx, EditPrefixText(E, BytePos)));
+end;
+
+function EditHitPos(N: TNode; LocalX: Integer): Integer;
+var
+  idx, p, q, startX, x0, x1: Integer;
+begin
+  Result := 0;
+  if (N = nil) or (N.Kind <> nkEdit) then Exit;
+  if Length(N.Text) = 0 then Exit;
+  idx := EditFontIndex(N);
+  startX := EditStartX(N, idx, 0);
+  if LocalX <= startX then Exit(0);
+  p := 0;
+  x0 := startX + Round(EditMeasure(N, idx, EditPrefixText(N, 0)));
+  while p < Length(N.Text) do
+  begin
+    q := Utf8Next(N.Text, p);
+    x1 := startX + Round(EditMeasure(N, idx, EditPrefixText(N, q)));
+    if LocalX * 2 < x0 + x1 then
+      Exit(p);
+    p := q;
+    x0 := x1;
+  end;
+  Result := Length(N.Text);
+end;
+
+function NglClipboardGetText: string;
+begin
+  if HeadlessMode then
+    Result := HeadlessClipboard
+  else
+    Result := ClipboardGetText;
+end;
+
+function NglClipboardSetText(const S: string): Boolean;
+begin
+  if HeadlessMode then
+  begin
+    HeadlessClipboard := S;
+    Result := True;
+  end
+  else
+    Result := ClipboardSetText(S);
+end;
+
+function EditSelBounds(E: TNode; out AByte, BByte: Integer): Boolean;
+var
+  a, b: Integer;
+begin
+  Result := False;
+  AByte := 0; BByte := 0;
+  if (E = nil) or (E.Kind <> nkEdit) or (E.SelAnchor < 0) then Exit;
+  a := Utf8ClampByte(E.Text, E.SelAnchor);
+  b := Utf8ClampByte(E.Text, E.Cursor);
+  if a = b then Exit;
+  if a < b then
+  begin
+    AByte := a; BByte := b;
+  end
+  else
+  begin
+    AByte := b; BByte := a;
+  end;
+  Result := True;
+end;
+
+procedure EditClearSel(E: TNode);
+begin
+  if E <> nil then E.SelAnchor := -1;
+end;
+
+function EditReplaceRange(E: TNode; AByte, BByte: Integer;
+  const Ins: string): Boolean;
+var
+  oldText, prefix, suffix, insPart, newText: string;
+  a, b, room, newCursor, tmp: Integer;
+begin
+  Result := False;
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  oldText := E.Text;
+  a := Utf8ClampByte(oldText, AByte);
+  b := Utf8ClampByte(oldText, BByte);
+  if a > b then
+  begin
+    tmp := a; a := b; b := tmp;
+  end;
+  prefix := Copy(oldText, 1, a);
+  suffix := Copy(oldText, b + 1, MaxInt);
+  room := 120 - (Length(oldText) - (b - a));
+  if room < 0 then room := 0;
+  insPart := Utf8TruncateBytes(Ins, room);
+  newText := prefix + insPart + suffix;
+  if Length(newText) > 120 then
+    newText := Utf8TruncateBytes(newText, 120);
+  newCursor := a + Length(insPart);
+  if newCursor > Length(newText) then newCursor := Length(newText);
+  newCursor := Utf8ClampByte(newText, newCursor);
+  Result := newText <> oldText;
+  E.Text := newText;
+  E.Cursor := newCursor;
+  E.SelAnchor := -1;
+  CaretEpoch := GetTickCount64;
+  RenderRequested := True;
+  if Result then
+    EmitChange(E);
+end;
+
 procedure EditInsert(E: TNode; const Ins: string);
 var
-  room, n: Integer;
-  part: string;
+  a, b: Integer;
 begin
-  room := 120 - Length(E.Text);
-  if room <= 0 then Exit;
-  part := Ins;
-  if Length(part) > room then
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  if not EditSelBounds(E, a, b) then
   begin
-    n := room;
-    while (n > 0) and ((Ord(part[n]) and $C0) = $80) do Dec(n);
-    part := Copy(part, 1, n);
+    a := Utf8ClampByte(E.Text, E.Cursor);
+    b := a;
   end;
-  if part = '' then Exit;
-  E.Text := Copy(E.Text, 1, E.Cursor) + part + Copy(E.Text, E.Cursor + 1, MaxInt);
-  Inc(E.Cursor, Length(part));
+  EditReplaceRange(E, a, b, Ins);
+end;
+
+procedure EditMoveCaret(E: TNode; NewBytePos: Integer; Extend: Boolean);
+var
+  p: Integer;
+begin
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  p := Utf8ClampByte(E.Text, NewBytePos);
+  if Extend then
+  begin
+    if E.SelAnchor < 0 then
+      E.SelAnchor := Utf8ClampByte(E.Text, E.Cursor);
+    E.Cursor := p;
+  end
+  else
+  begin
+    E.Cursor := p;
+    E.SelAnchor := -1;
+  end;
   CaretEpoch := GetTickCount64;
-  EmitChange(E);
+  RenderRequested := True;
+end;
+
+procedure EditSelectAll(E: TNode);
+begin
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  E.SelAnchor := 0;
+  E.Cursor := Length(E.Text);
+  CaretEpoch := GetTickCount64;
+  RenderRequested := True;
+end;
+
+function SanitizeEditInsert(const S: string): string;
+var
+  i, n, b, b2, b3, b4: Integer;
+begin
+  Result := '';
+  n := Length(S);
+  i := 1;
+  while i <= n do
+  begin
+    if Length(Result) >= 120 then
+      Break;
+    b := Ord(S[i]);
+    if b < $80 then
+    begin
+      if b = 13 then
+      begin
+        Result := Result + ' ';
+        if (i < n) and (Ord(S[i + 1]) = 10) then Inc(i);
+      end
+      else if (b = 10) or (b = 9) then
+        Result := Result + ' '
+      else if (b >= 32) and (b <> 127) then
+        Result := Result + S[i];
+      Inc(i);
+    end
+    else if (b >= $C2) and (b <= $DF) then
+    begin
+      if (i + 1 <= n) and ((Ord(S[i + 1]) and $C0) = $80) then
+      begin
+        Result := Result + Copy(S, i, 2);
+        Inc(i, 2);
+      end
+      else
+        Inc(i);
+    end
+    else if (b >= $E0) and (b <= $EF) then
+    begin
+      if i + 2 <= n then
+      begin
+        b2 := Ord(S[i + 1]);
+        b3 := Ord(S[i + 2]);
+        if ((b2 and $C0) = $80) and ((b3 and $C0) = $80) and
+           not ((b = $E0) and (b2 < $A0)) and
+           not ((b = $ED) and (b2 >= $A0)) then
+        begin
+          Result := Result + Copy(S, i, 3);
+          Inc(i, 3);
+          Continue;
+        end;
+      end;
+      Inc(i);
+    end
+    else if (b >= $F0) and (b <= $F4) then
+    begin
+      if i + 3 <= n then
+      begin
+        b2 := Ord(S[i + 1]);
+        b3 := Ord(S[i + 2]);
+        b4 := Ord(S[i + 3]);
+        if ((b2 and $C0) = $80) and ((b3 and $C0) = $80) and
+           ((b4 and $C0) = $80) and
+           not ((b = $F0) and (b2 < $90)) and
+           not ((b = $F4) and (b2 >= $90)) then
+        begin
+          { non-BMP (4 байта) пропускается, как и при вводе }
+          Inc(i, 4);
+          Continue;
+        end;
+      end;
+      Inc(i);
+    end
+    else
+      Inc(i);
+  end;
+  Result := Utf8TruncateBytes(Result, 120);
+end;
+
+function EditCopy(E: TNode): Boolean;
+var
+  a, b: Integer;
+  s: string;
+begin
+  Result := False;
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  if E.PasswordChar <> 0 then Exit;
+  if not EditSelBounds(E, a, b) then Exit;
+  s := Copy(E.Text, a + 1, b - a);
+  if s = '' then Exit;
+  Result := NglClipboardSetText(s);
+end;
+
+function EditCut(E: TNode): Boolean;
+var
+  a, b: Integer;
+begin
+  Result := False;
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  if E.PasswordChar <> 0 then Exit;
+  if not EditSelBounds(E, a, b) then Exit;
+  if not EditCopy(E) then Exit;
+  Result := EditReplaceRange(E, a, b, '');
+end;
+
+function EditPaste(E: TNode): Boolean;
+var
+  raw, s: string;
+  a, b: Integer;
+begin
+  Result := False;
+  if (E = nil) or (E.Kind <> nkEdit) then Exit;
+  raw := NglClipboardGetText;
+  s := SanitizeEditInsert(raw);
+  if s = '' then Exit;
+  if not EditSelBounds(E, a, b) then
+  begin
+    a := Utf8ClampByte(E.Text, E.Cursor);
+    b := a;
+  end;
+  Result := EditReplaceRange(E, a, b, s);
 end;
 
 function WideCharToUtf8(Ch: WideChar): string;
@@ -2021,53 +2394,43 @@ end;
 
 procedure HandleEditKey(E: TNode; VK, Shift: Integer);
 var
-  c, len: Integer;
-  changed, handled: Boolean;
+  c, len, a, b: Integer;
+  shiftDown, ctrlDown, altDown: Boolean;
 begin
-  if (E = nil) or (not E.Enabled) then Exit;
-  changed := False; handled := True;
-  c := E.Cursor; len := Length(E.Text);
-  if (Shift and 2) <> 0 then
+  if (E = nil) or (E.Kind <> nkEdit) or (not E.Enabled) then Exit;
+  shiftDown := (Shift and 1) <> 0;
+  ctrlDown := (Shift and 2) <> 0;
+  altDown := (Shift and 4) <> 0;
+  if altDown then Exit;
+  if ctrlDown then
   begin
     case VK of
-      65: begin E.Cursor := len; handled := True; changed := False; end; // Ctrl+A
-      8, 67, 86: begin handled := True; end; // Ctrl+C/V not implemented yet
-    else
-      handled := True;
+      65: EditSelectAll(E);  // Ctrl+A
+      67: EditCopy(E);       // Ctrl+C
+      88: EditCut(E);        // Ctrl+X
+      86: EditPaste(E);      // Ctrl+V
     end;
-    if Changed then EmitChange(E);
     Exit;
   end;
-  if (Shift and 4) <> 0 then Exit;
+  c := Utf8ClampByte(E.Text, E.Cursor);
+  len := Length(E.Text);
   case VK of
     8: begin // Backspace
-      if c > 0 then
-      begin
-        c := Utf8Prev(E.Text, c);
-        E.Text := Copy(E.Text, 1, c) + Copy(E.Text, E.Cursor + 1, MaxInt);
-        E.Cursor := c;
-        changed := True;
-      end;
+      if EditSelBounds(E, a, b) then
+        EditReplaceRange(E, a, b, '')
+      else if c > 0 then
+        EditReplaceRange(E, Utf8Prev(E.Text, c), c, '');
     end;
     46: begin // Delete
-      if c < len then
-      begin
-        c := Utf8Next(E.Text, c);
-        E.Text := Copy(E.Text, 1, E.Cursor) + Copy(E.Text, c + 1, MaxInt);
-        changed := True;
-      end;
+      if EditSelBounds(E, a, b) then
+        EditReplaceRange(E, a, b, '')
+      else if c < len then
+        EditReplaceRange(E, c, Utf8Next(E.Text, c), '');
     end;
-    37: E.Cursor := Utf8Prev(E.Text, c); // Left
-    39: E.Cursor := Utf8Next(E.Text, c); // Right
-    36: E.Cursor := 0; // Home
-    35: E.Cursor := len; // End
-  else
-    handled := False;
-  end;
-  if handled then
-  begin
-    CaretEpoch := GetTickCount64;
-    if changed then EmitChange(E);
+    37: EditMoveCaret(E, Utf8Prev(E.Text, c), shiftDown); // Left
+    39: EditMoveCaret(E, Utf8Next(E.Text, c), shiftDown); // Right
+    36: EditMoveCaret(E, 0, shiftDown);                   // Home
+    35: EditMoveCaret(E, len, shiftDown);                 // End
   end;
 end;
 
@@ -2441,7 +2804,7 @@ end;
 procedure ProcessRawEvents;
 var
   raw: TInputEvent;
-  gpX, gpY, nx, ny, btn, code, row: Integer;
+  gpX, gpY, nx, ny, btn, code, row, editPos: Integer;
   target: TNode;
   saxis, thumbPos, thumbLen, travel, lx, ly, step: Integer;
   same, consumed: Boolean;
@@ -2464,6 +2827,17 @@ begin
               ComboHoverRow := row
             else
               ComboHoverRow := -1;
+            Continue;
+          end;
+          if EditDragNode <> nil then
+          begin
+            GlobalTopLeft(EditDragNode, nx, ny);
+            EditMoveCaret(EditDragNode, EditHitPos(EditDragNode, gpX - nx), True);
+            if PressedNode = EditDragNode then
+            begin
+              if Abs(gpX - PressX) + Abs(gpY - PressY) > 4 then Moved := True;
+              QueueEvent(NGL_EVT_MOUSE_MOVE, EditDragNode, gpX - nx, gpY - ny, 0, 0, 0, raw.Shift, 0);
+            end;
             Continue;
           end;
           if MemoDragNode <> nil then
@@ -2631,8 +3005,18 @@ begin
             if (target <> nil) and (target.Kind = nkEdit) then
             begin
               SetFocusNode(target);
-              target.Cursor := Length(target.Text);
-              CaretEpoch := GetTickCount64;
+              GlobalTopLeft(target, nx, ny);
+              editPos := EditHitPos(target, gpX - nx);
+              if (raw.Shift and 1) <> 0 then
+                EditMoveCaret(target, editPos, True)
+              else
+              begin
+                target.SelAnchor := editPos;
+                target.Cursor := editPos;
+                CaretEpoch := GetTickCount64;
+                RenderRequested := True;
+              end;
+              EditDragNode := target;
             end
             else
               SetFocusNode(nil);
@@ -2685,6 +3069,8 @@ begin
             MemoDragNode := nil;
             Continue;
           end;
+          if EditDragNode <> nil then
+            EditDragNode := nil;
           if ScrollDragNode <> nil then
           begin
             ScrollDragNode := nil;
@@ -2845,6 +3231,7 @@ begin
           ScrollDragNode := nil;
           SliderDragNode := nil;
           MemoDragNode := nil;
+          EditDragNode := nil;
           CloseCombo;
           HoveredListNode := nil;
           HoveredListRow := -1;
@@ -2902,45 +3289,44 @@ end;
 
 procedure DrawEdit(N: TNode; AX, AY: Integer; const Clip: TRectI);
 var
-  idx, tw, startX, baseline, pw: Integer;
-  display, prefix: string;
+  idx, startX, baseline, lineTop, lineH, caretY, caretH: Integer;
+  display: string;
   r: TRectI;
   caretOn: Boolean;
-  cx: Integer;
+  cx, selA, selB, x1, x2: Integer;
 begin
   if not N.Transparent then
     R_Quad(AX, AY, N.W, N.H, N.Color);
   if N.EditBorder then
     R_Frame(AX, AY, N.W, N.H, 1, C(128, 128, 128, 255));
-  idx := FontGet('Segoe UI', Max(1, N.FontHeight), WeightOf(N));
-  if N.PasswordChar <> 0 then
-    display := MakeBullets(Utf8Count(N.Text))
-  else
-    display := N.Text;
-  tw := Round(TextWidth(idx, display));
-  case N.Align of
-    1: startX := AX + (N.W - tw) div 2;
-    2: startX := AX + N.W - 4 - tw;
-  else
-    startX := AX + 4;
-  end;
-  baseline := AY + (N.H - FontHeight(idx)) div 2 + FontAscent(idx);
-  r := Clip;
+  idx := EditFontIndex(N);
+  if idx < 0 then Exit;
+  display := EditDisplayText(N);
+  startX := EditStartX(N, idx, AX);
+  lineH := Max(1, FontHeight(idx));
+  lineTop := AY + (N.H - lineH) div 2;
+  baseline := lineTop + FontAscent(idx);
+  r := RectIntersect(Clip, MapScreenRect(AX, AY, N.W, N.H));
   if (r.R > r.L) and (r.B > r.T) then
   begin
     R_SetClip(r.L, r.T, r.R - r.L, r.B - r.T);
+    if EditSelBounds(N, selA, selB) then
+    begin
+      x1 := EditPrefixX(N, idx, AX, selA);
+      x2 := EditPrefixX(N, idx, AX, selB);
+      if x2 > x1 then
+        R_Quad(x1, lineTop, x2 - x1, lineH, C(84, 132, 224, 140));
+    end;
     TextOutAt(idx, startX, baseline, display, N.FontColor);
     if N.Focused and CaretEnabled then
     begin
       caretOn := ((GetTickCount64 - CaretEpoch) mod 1000) < 600;
       if caretOn then
       begin
-        if N.PasswordChar <> 0 then
-          pw := Round(TextWidth(idx, MakeBullets(Utf8Count(Copy(N.Text, 1, N.Cursor)))))
-        else
-          pw := Round(TextWidth(idx, Copy(N.Text, 1, N.Cursor)));
-        cx := startX + pw;
-        R_Quad(cx, AY + 9, 1, N.H - 18, C(255, 255, 255, 255));
+        cx := EditPrefixX(N, idx, AX, N.Cursor);
+        caretH := Max(1, N.H - 18);
+        caretY := AY + 9;
+        R_Quad(cx, caretY, 1, caretH, C(255, 255, 255, 255));
       end;
     end;
     R_SetClip(Clip.L, Clip.T, Clip.R - Clip.L, Clip.B - Clip.T);
@@ -4994,8 +5380,12 @@ begin
     LayoutDirty := True;
   if n.Kind = nkEdit then
   begin
+    n.SelAnchor := -1;
+    if n.Cursor < 0 then n.Cursor := 0;
     if n.Cursor > Length(n.Text) then n.Cursor := Length(n.Text);
+    n.Cursor := Utf8ClampByte(n.Text, n.Cursor);
     CaretEpoch := GetTickCount64;
+    RenderRequested := True;
   end;
 end;
 
@@ -5154,8 +5544,113 @@ begin
   begin
     SetFocusNode(n);
     n.Cursor := Length(n.Text);
+    n.SelAnchor := -1;
     CaretEpoch := GetTickCount64;
+    RenderRequested := True;
   end;
+end;
+
+function ngl_edit_get_cursor(node: TNodeHandle): Int32; cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkEdit) then Exit(-1);
+  Result := Utf8ByteToIndex(n.Text, n.Cursor);
+end;
+
+procedure ngl_edit_set_cursor(node: TNodeHandle; pos: Int32); cdecl;
+var n: TNode;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkEdit) then Exit;
+  n.Cursor := Utf8IndexToByte(n.Text, pos);
+  n.SelAnchor := -1;
+  CaretEpoch := GetTickCount64;
+  RenderRequested := True;
+end;
+
+function ngl_edit_get_sel_start(node: TNodeHandle): Int32; cdecl;
+var n: TNode; a, b: Integer;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkEdit) then Exit(-1);
+  if not EditSelBounds(n, a, b) then Exit(-1);
+  Result := Utf8ByteToIndex(n.Text, a);
+end;
+
+function ngl_edit_get_sel_end(node: TNodeHandle): Int32; cdecl;
+var n: TNode; a, b: Integer;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkEdit) then Exit(-1);
+  if not EditSelBounds(n, a, b) then Exit(-1);
+  Result := Utf8ByteToIndex(n.Text, b);
+end;
+
+procedure ngl_edit_set_selection(node: TNodeHandle; start_pos, end_pos: Int32); cdecl;
+var n: TNode; a, b, t, total: Integer;
+begin
+  n := FindNode(node);
+  if (n = nil) or (n.Kind <> nkEdit) then Exit;
+  total := Utf8Count(n.Text);
+  if start_pos < 0 then start_pos := 0;
+  if start_pos > total then start_pos := total;
+  if end_pos < 0 then end_pos := 0;
+  if end_pos > total then end_pos := total;
+  a := Utf8IndexToByte(n.Text, start_pos);
+  b := Utf8IndexToByte(n.Text, end_pos);
+  if a = b then
+  begin
+    n.SelAnchor := -1;
+    n.Cursor := a;
+  end
+  else
+  begin
+    if a > b then
+    begin
+      t := a; a := b; b := t;
+    end;
+    n.SelAnchor := a;
+    n.Cursor := b;
+  end;
+  CaretEpoch := GetTickCount64;
+  RenderRequested := True;
+end;
+
+procedure ngl_edit_select_all(node: TNodeHandle); cdecl;
+begin
+  EditSelectAll(FindNode(node));
+end;
+
+function ngl_edit_copy(node: TNodeHandle): Int32; cdecl;
+begin
+  if EditCopy(FindNode(node)) then Result := 1 else Result := 0;
+end;
+
+function ngl_edit_cut(node: TNodeHandle): Int32; cdecl;
+begin
+  if EditCut(FindNode(node)) then Result := 1 else Result := 0;
+end;
+
+function ngl_edit_paste(node: TNodeHandle): Int32; cdecl;
+begin
+  if EditPaste(FindNode(node)) then Result := 1 else Result := 0;
+end;
+
+function ngl_clipboard_set_text(text: PAnsiChar): Int32; cdecl;
+var s: string;
+begin
+  if text = nil then s := '' else s := string(AnsiString(text));
+  if NglClipboardSetText(s) then Result := 1 else Result := 0;
+end;
+
+function ngl_clipboard_get_text: PAnsiChar; cdecl;
+begin
+  ClipboardCache := NglClipboardGetText;
+  if ClipboardCache = '' then
+    Result := PAnsiChar('')
+  else
+    Result := PAnsiChar(ClipboardCache);
 end;
 
 procedure ngl_set_image(node: TNodeHandle; image_id: LongWord); cdecl;

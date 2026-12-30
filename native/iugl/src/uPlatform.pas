@@ -41,6 +41,8 @@ function PollEvent(out E: TInputEvent): Boolean;
 procedure PlatformSwap;
 procedure PlatformRequestQuit;
 procedure PlatformSetHandCursor(Value: Boolean);
+function ClipboardGetText: string;
+function ClipboardSetText(const S: string): Boolean;
 procedure LogLn(const S: string);
 
 implementation
@@ -113,6 +115,97 @@ procedure LogLn(const S: string);
 begin
   { Тихо: лог в файл не нужен. Для отладки можно раскомментировать. }
   if S = '' then ;
+end;
+
+function ClipboardGetText: string;
+var
+  hData: THandle;
+  pText: PWideChar;
+  wlen, n: Integer;
+  buf: AnsiString;
+begin
+  Result := '';
+  if not OpenClipboard(0) then
+    Exit;
+  try
+    hData := GetClipboardData(CF_UNICODETEXT);
+    if hData = 0 then
+      Exit;
+    pText := GlobalLock(hData);
+    if pText = nil then
+      Exit;
+    try
+      wlen := 0;
+      while pText[wlen] <> #0 do
+        Inc(wlen);
+      if wlen <= 0 then
+        Exit;
+      n := WideCharToMultiByte(CP_UTF8, 0, pText, wlen, nil, 0, nil, nil);
+      if n <= 0 then
+        Exit;
+      SetLength(buf, n);
+      WideCharToMultiByte(CP_UTF8, 0, pText, wlen, PAnsiChar(buf), n, nil, nil);
+      Result := string(buf);
+    finally
+      GlobalUnlock(hData);
+    end;
+  finally
+    CloseClipboard;
+  end;
+end;
+
+function ClipboardSetText(const S: string): Boolean;
+var
+  wlen: Integer;
+  wbuf: UnicodeString;
+  hMem: HGLOBAL;
+  pMem: Pointer;
+  pSrc: PAnsiChar;
+  srcLen: Integer;
+begin
+  Result := False;
+  if not OpenClipboard(0) then
+    Exit;
+  try
+    if not EmptyClipboard then
+      Exit;
+    srcLen := Length(S);
+    if srcLen > 0 then
+    begin
+      pSrc := PAnsiChar(S);
+      wlen := MultiByteToWideChar(CP_UTF8, 0, pSrc, srcLen, nil, 0);
+      if wlen <= 0 then
+        Exit;
+    end
+    else
+      wlen := 0;
+    SetLength(wbuf, wlen + 1);
+    if wlen > 0 then
+      MultiByteToWideChar(CP_UTF8, 0, PAnsiChar(S), srcLen, PWideChar(wbuf), wlen);
+    wbuf[wlen + 1] := #0;
+    hMem := GlobalAlloc(GMEM_MOVEABLE, (wlen + 1) * SizeOf(WideChar));
+    if hMem = 0 then
+      Exit;
+    pMem := GlobalLock(hMem);
+    if pMem = nil then
+    begin
+      GlobalFree(hMem);
+      Exit;
+    end;
+    try
+      Move(PWideChar(wbuf)^, pMem^, (wlen + 1) * SizeOf(WideChar));
+    finally
+      GlobalUnlock(hMem);
+    end;
+    if SetClipboardData(CF_UNICODETEXT, hMem) = 0 then
+    begin
+      GlobalFree(hMem);
+      Exit;
+    end;
+    Result := True;
+  finally
+    CloseClipboard;
+  end;
 end;
 
 procedure PlatformSetHandCursor(Value: Boolean);

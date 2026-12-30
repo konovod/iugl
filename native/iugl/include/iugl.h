@@ -233,6 +233,21 @@ NGL_API void ngl_set_double_buffered(ngl_node node, int value);
 NGL_API void ngl_set_click_through(ngl_node node, int value);
 NGL_API void ngl_set_clip_children(ngl_node node, int value);
 NGL_API void ngl_set_focus(ngl_node node);
+/* Edit: positions are Unicode code point indices (0..length of text).
+ * Non-Edit getters return -1, actions return 0/no-op. */
+NGL_API int32_t ngl_edit_get_cursor(ngl_node node);
+NGL_API void ngl_edit_set_cursor(ngl_node node, int32_t pos);
+NGL_API int32_t ngl_edit_get_sel_start(ngl_node node);
+NGL_API int32_t ngl_edit_get_sel_end(ngl_node node);
+NGL_API void ngl_edit_set_selection(ngl_node node, int32_t start, int32_t end);
+NGL_API void ngl_edit_select_all(ngl_node node);
+NGL_API int32_t ngl_edit_copy(ngl_node node);
+NGL_API int32_t ngl_edit_cut(ngl_node node);
+NGL_API int32_t ngl_edit_paste(ngl_node node);
+/* Shared UTF-8 clipboard (system clipboard in windowed mode, process-local
+ * buffer in headless mode). */
+NGL_API int32_t ngl_clipboard_set_text(const char* text);
+NGL_API const char* ngl_clipboard_get_text(void);
 NGL_API void ngl_set_image(ngl_node node, uint32_t image_id);
 NGL_API void ngl_set_margin(ngl_node node, int32_t value);
 NGL_API void ngl_set_childmargin(ngl_node node, int32_t value);

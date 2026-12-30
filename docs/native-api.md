@@ -26,6 +26,9 @@ ngl_set_x/y/w/h / ngl_set_visible / ngl_set_text / ngl_set_color / ngl_set_font_
 ngl_set_layout_align (Client/Top/Bottom/Left/Right/Center для обычных контейнеров)
 ngl_set_pencolor / ngl_set_brushcolor / ngl_set_pen_* / ngl_set_image / ngl_set_stretch
 ngl_set_password_char / ngl_set_edit_border / ngl_set_focus / ngl_set_click_through
+ngl_edit_get_cursor / ngl_edit_set_cursor / ngl_edit_get_sel_start / ngl_edit_get_sel_end
+ngl_edit_set_selection / ngl_edit_select_all / ngl_edit_copy / ngl_edit_cut / ngl_edit_paste
+ngl_clipboard_set_text / ngl_clipboard_get_text
 ngl_set_button_pressed / ngl_get_button_pressed
 ngl_set_tabs_visible / ngl_get_tabs_visible
 ngl_set_parent / ngl_move_node / ngl_raise / ngl_destroy
@@ -172,6 +175,32 @@ int32_t point_count)`: плоский массив `x0,y0,x1,y1,...`, коорд
 `nkShape`, для остальных узлов — no-op. Подробности геометрии и правил
 заливки/обводки — в [`controls.md`](controls.md).
 
+`Edit` хранит каретку и выделение в нативном узле: `Cursor` — байтовое
+смещение UTF-8, `SelAnchor` — якорь выделения (`-1` — нет). Публичный ABI
+`ngl_edit_get_cursor`, `ngl_edit_set_cursor`, `ngl_edit_get_sel_start`,
+`ngl_edit_get_sel_end`, `ngl_edit_set_selection`, `ngl_edit_select_all`,
+`ngl_edit_copy`, `ngl_edit_cut`, `ngl_edit_paste` работает с индексами
+Unicode-символов (0 — начало строки) и клампит их в `[0, длина]`; для
+не-`Edit` геттеры возвращают `-1`, действия — `0`/no-op. `set_selection`
+нормализует порядок (`sel_start <= sel_end`), при `start = end` схлопывает
+выделение, а активная каретка остаётся в конце диапазона (на большем из
+`start`/`end`). Программные `set_cursor`/`set_selection`/`cut`/`paste` не
+требуют фокуса и `Enabled` (как `ngl_set_text`); клавиатура и мышь — требуют.
+Операции меняют эпоху каретки и запрашивают перерисовку; `Change` приходит
+только при реальном изменении текста (не при навигации, выделении и
+копировании).
+
+Текст `Edit` ограничен 120 байтами UTF-8 без разрыва символа. Все правки
+идут через общий диапазон: ввод, Backspace/Delete, Ctrl+X/V, программные
+`cut`/`paste`. Вставляемый из буфера текст санитизируется: строгий разбор
+UTF-8, `CRLF`/`CR`/`LF` и табуляция превращаются в один пробел, прочие
+C0/DEL и невалидные байты отбрасываются, 4-байтовые non-BMP символы
+пропускаются (как и при вводе). `copy`/`cut` для пароля запрещены; `cut`
+ничего не удаляет, если копирование в буфер не удалось; `paste` в пароле
+разрешён. `ngl_clipboard_set_text`/`ngl_clipboard_get_text` работают с UTF-8
+системным буфером (в headless — с процесс-локальным), `get_text` возвращает
+указатель на статический буфер до следующего вызова.
+
 `Memo` использует общие `ngl_set_vert_scroll`/`ngl_set_horiz_scroll`/
 `ngl_set_autowrap`; `ngl_get_scroll_*` и `ngl_set_scroll_pos` для него читают и
 задают позицию текста. `ComboBox` хранит пункты в `ngl_set_all_lines`, выбор —
@@ -221,7 +250,10 @@ Fontconfig и OpenGL 3.3; подробнее — [`linux.md`](linux.md). Под�
   переноса, а не как фиксированная рамка.
 - Текст однострочный, без переноса; кернинг не применяется (ширины строк
   отличаются от FMX на 1–2 %). Глифы растеризуются GDI в целых позициях.
-- `Edit`: нет IME, выделения мышью и Ctrl+C/V; для пароля из ТЗ достаточно.
+- `Edit`: нет IME, horizontal-прокрутки/автоследования каретки, undo/redo,
+  двойного клика по слову и non-BMP (4-байтовых) символов; при переполнении
+  ширины выделение и каретка работают логически, а невидимая часть обрезается.
+  Для пароля копирование/вырезание запрещены, вставка разрешена.
 - Полная перерисовка кадра (без dirty regions): на 200 плитках это дёшево
   благодаря батчеру; при необходимости оптимизируется отдельно.
 - API не потокобезопасен: все вызовы — из GUI-потока.

@@ -82,7 +82,14 @@ end.
   `SetPoints(const APoints: array of Single)` (плоский `x0,y0,...` в `0..1`)
   и `ClearPoints`. Точки сохраняются в обёртке и применяются к native-узлу.
 - `TNgEdit` — поле ввода: `Text`, `BackgroundColor`, шрифт, `Border`,
-  `Password`, `OnChange`, `SetFocus`, `Focused`.
+  `Password`, `OnChange`, `SetFocus`, `Focused`. Каретка и выделение:
+  `CursorPos` (чтение/запись, индексы Unicode-символов),
+  `SelStart`/`SelEnd`/`SelLength` (`SelStart`/`SelEnd` равны `-1` при
+  отсутствии выделения, `SelLength = 0`), `SelectedText`,
+  `SetSelection(AStart, AEnd)`, `SelectAll`,
+  `CopyToClipboard`/`CutToClipboard`/`PasteFromClipboard: Boolean`
+  (проверяйте результат: буфер может быть занят или запрещён для пароля).
+  `Text :=` через `ngl_set_text` сбрасывает выделение и клампит каретку.
 - `TNgButton` — нативный `Button`: `Caption`, `Color`, `Border`, шрифт,
   `Pressed`, `OnClick`. `LoadAsset(bsNormal|bsHover|bsPressed|bsDisabled,
   путь)` и `ConfigureAsset(...)` оставлены как совместимая обёртка над

@@ -7,6 +7,17 @@
 LIBRARY "IUGL.dll"
 EXPORTS
 ngl_get_part_image
+ngl_clipboard_get_text
+ngl_clipboard_set_text
+ngl_edit_paste
+ngl_edit_cut
+ngl_edit_copy
+ngl_edit_select_all
+ngl_edit_set_selection
+ngl_edit_get_sel_end
+ngl_edit_get_sel_start
+ngl_edit_set_cursor
+ngl_edit_get_cursor
 ngl_get_shape
 ngl_get_shape_point_count
 ngl_get_shape_angle

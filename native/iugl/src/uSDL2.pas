@@ -209,6 +209,9 @@ function SDL_GetMouseState(var x, y: Int32): UInt32; cdecl; external 'SDL2';
 function SDL_CaptureMouse(enabled: Int32): Int32; cdecl; external 'SDL2';
 procedure SDL_StartTextInput; cdecl; external 'SDL2';
 procedure SDL_StopTextInput; cdecl; external 'SDL2';
+function SDL_SetClipboardText(text: PAnsiChar): Int32; cdecl; external 'SDL2';
+function SDL_GetClipboardText: PAnsiChar; cdecl; external 'SDL2';
+procedure SDL_free(mem: Pointer); cdecl; external 'SDL2';
 
 function SDL_CreateSystemCursor(id: Int32): Pointer; cdecl; external 'SDL2';
 procedure SDL_FreeCursor(cursor: Pointer); cdecl; external 'SDL2';
